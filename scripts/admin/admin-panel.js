@@ -87,6 +87,8 @@ export class AdminPanelApp extends SceneSpaceApp {
     listing = null;
     sizes = new Map();
     refCounts = null;
+    /** The reference count being worked out for the Assets tab (it renders without waiting). */
+    #counting = null;
     selected = new Set();
     large = null;
     largeRoot = null;
@@ -127,7 +129,7 @@ export class AdminPanelApp extends SceneSpaceApp {
     }
 
     async #assetsContext() {
-        this.refCounts ??= await referenceIndex();
+        this.#countReferences();
         if (!this.listing || this.listing.target !== this.path) {
             try {
                 this.listing = await browse(this.path);
@@ -158,10 +160,25 @@ export class AdminPanelApp extends SceneSpaceApp {
             size: size === undefined ? "…" : size < 0 ? "missing" : formatBytes(size),
             heavy: size >= game.settings.get(MODULE_ID, "assetLargeMB") * 1048576,
             used: this.refCounts?.get(path) ?? 0,
+            counting: !this.refCounts,
             convertible: isConvertible(path),
             image: isImage(path),
             selected: this.selected.has(path)
         };
+    }
+
+    /** Count which documents use each file in the background (compendiums take seconds the first time), then re-render. */
+    #countReferences() {
+        if (this.refCounts || this.#counting) return;
+        const run = this.#counting = referenceIndex().then(counts => {
+            if (this.#counting !== run) return;
+            this.refCounts = counts;
+            this.#counting = null;
+            if (this.rendered && this.tab === "assets") this.render();
+        }, error => {
+            if (this.#counting === run) this.#counting = null;
+            console.warn("Azecraft | Admin Panel: could not count file uses", error);
+        });
     }
 
     /** Fetch file sizes in the background, then re-render once. */
@@ -207,6 +224,7 @@ export class AdminPanelApp extends SceneSpaceApp {
         return fn().finally(() => {
             this.busy = "";
             this.refCounts = null;
+            this.#counting = null;
             this.listing = null;
             this.render();
         });

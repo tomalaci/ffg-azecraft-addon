@@ -102,3 +102,11 @@ test("relink finds and writes Foundry's URL form of names with apostrophes, &, #
     assert.equal(replacePathInString(stored, old, "worlds/w/Tali's A&B #1.optimized.webp"), "worlds/w/Tali%27s%20A%26B%20%231.optimized.webp");
     assert.equal(replacePathInString("worlds/w/Tali's A&B #1.png", old, "worlds/w/new one.webp"), "worlds/w/new one.webp");
 });
+
+test("extractAssetPaths skips inline image data quickly and still finds paths beside it", () => {
+    const base64 = "UklGRtgUAwBXRUJQVlA4WAoA".repeat(12000); // ~290k characters without a space
+    const html = `<p><img src="data:image/webp;base64,${base64}"></p><p><img src="worlds/x/map.webp"> ${base64}.png</p>`;
+    const start = performance.now();
+    assert.deepEqual(extractAssetPaths(html), ["worlds/x/map.webp"]);
+    assert.ok(performance.now() - start < 200);
+});

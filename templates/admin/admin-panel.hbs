@@ -56,7 +56,7 @@
             <li class="azap-file {{#if f.heavy}}azap-heavy{{/if}}">
                 <input type="checkbox" data-action="select" data-path="{{f.path}}" {{checked f.selected}} aria-label="Select {{f.name}}">
                 <span class="azap-name" data-tooltip="{{f.path}}">{{f.name}}</span>
-                <span class="azap-used" data-tooltip="Documents using this file">{{#if f.used}}used ×{{f.used}}{{else}}unused{{/if}}</span>
+                <span class="azap-used" data-tooltip="Documents using this file">{{#if f.counting}}…{{else if f.used}}used ×{{f.used}}{{else}}unused{{/if}}</span>
                 <span class="azap-size">{{f.size}}</span>
                 <span class="azap-tools">
                     {{#if f.convertible}}<button type="button" data-action="convert" data-path="{{f.path}}" data-tooltip="Convert to WebP"><i class="fa-solid fa-file-image" inert></i></button>{{/if}}

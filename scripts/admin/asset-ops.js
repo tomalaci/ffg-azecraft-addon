@@ -102,12 +102,37 @@ export async function referenceIndex({ compendiums = true } = {}) {
     for (const doc of allDocuments()) countPaths(counts, ownSource(doc));
     countPaths(counts, { background: game.world.background, thumbnail: game.world.thumbnail });
     if (compendiums) {
-        for (const pack of game.packs.filter(p => p.metadata.packageType === "world")) {
-            for (const doc of await pack.getDocuments()) {
-                for (const each of withEmbedded(doc)) countPaths(counts, ownSource(each));
-            }
+        for (const [path, count] of await compendiumCounts()) counts.set(path, (counts.get(path) ?? 0) + count);
+    }
+    return counts;
+}
+
+/**
+ * Path counts of the world's compendium packs, kept until a compendium document changes (loading
+ * every pack takes seconds, and the Assets tab asks on every folder it opens).
+ */
+let packCounts = null;
+let watchingPacks = false;
+
+async function compendiumCounts() {
+    if (!watchingPacks) {
+        watchingPacks = true;
+        const forget = doc => {
+            if (doc?.pack) packCounts = null;
+        };
+        for (const type of CONST.COMPENDIUM_DOCUMENT_TYPES) {
+            for (const event of ["create", "update", "delete"]) Hooks.on(`${event}${type}`, forget);
+        }
+        for (const event of ["createCompendium", "deleteCompendium", "updateCompendium"]) Hooks.on(event, () => { packCounts = null; });
+    }
+    if (packCounts) return packCounts;
+    const counts = new Map();
+    for (const pack of game.packs.filter(p => p.metadata.packageType === "world")) {
+        for (const doc of await pack.getDocuments()) {
+            for (const each of withEmbedded(doc)) countPaths(counts, ownSource(each));
         }
     }
+    packCounts = counts;
     return counts;
 }
 

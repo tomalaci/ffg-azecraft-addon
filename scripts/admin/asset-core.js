@@ -53,9 +53,15 @@ function cleanPath(path) {
     return decodePath(withoutQuery(path.trim())).replace(/^[a-z][a-z0-9+.-]*:\/\/[^/]+/i, "").replace(/^\/+/, "");
 }
 
+/** Inline data (data: URIs, e.g. images pasted into a journal page): never a file path. */
+const DATA_URI = /data:[^"'\s)]*/gi;
+/** Runs too long to be a path; the patterns below would take time growing with their square. */
+const LONG_RUN = /[^\s"'<>()]{1025,}/g;
+
 /** Asset-like paths (by extension) found in a string, e.g. an HTML description or a src field. */
 export function extractAssetPaths(text) {
-    const value = String(text ?? "");
+    let value = String(text ?? "");
+    if (value.length > 1024) value = value.replace(DATA_URI, " ").replace(LONG_RUN, " ");
     const trimmed = value.trim();
     if (WHOLE_PATH.test(trimmed)) return [cleanPath(trimmed)];
     const found = new Set();
