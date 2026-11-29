@@ -9,16 +9,42 @@
 
 export const MODULE_ID = "ffg-azecraft-addon";
 
-/** Actor types the system gives placeholder art, in the order the settings form lists them. */
-export const ART_TYPES = ["minion", "rival", "nemesis", "character", "vehicle"];
+/**
+ * Art kinds, in the order the settings form lists them: the actor types the system gives placeholder
+ * art, plus a robot variant of each NPC tier for mechs, drones and other synthetics.
+ */
+export const ART_TYPES = ["minion", "rival", "nemesis", "minion-synthetic", "rival-synthetic", "nemesis-synthetic", "character", "vehicle"];
 
 export const TYPE_LABELS = {
     minion: "Minion",
     rival: "Rival",
     nemesis: "Nemesis",
+    "minion-synthetic": "Minion (mech, drone, robot)",
+    "rival-synthetic": "Rival (mech, drone, robot)",
+    "nemesis-synthetic": "Nemesis (mech, drone, robot)",
     character: "Character",
     vehicle: "Vehicle"
 };
+
+const NPC_TYPES = new Set(["minion", "rival", "nemesis"]);
+/** An NPC ability that makes it a machine: "Mechanical:" (mechs, drones, turrets) or "Synthetic:". */
+const SYNTHETIC_ABILITY = /\b(Mechanical|Synthetic)\s*(<\/[a-z]+>\s*)?:/i;
+
+/** Whether an NPC is a mech, drone or other synthetic: its biography lists the ability, or a flag says so. */
+export function isSynthetic(biography, flag = undefined) {
+    if (typeof flag === "boolean") return flag;
+    return SYNTHETIC_ABILITY.test(String(biography ?? ""));
+}
+
+/** The art kind for an actor type: the robot variant for synthetic NPCs. */
+export function artKind(type, synthetic = false) {
+    return synthetic && NPC_TYPES.has(type) ? `${type}-synthetic` : type;
+}
+
+/** The actor type of an art kind ("rival-synthetic" → "rival"). */
+function baseType(kind) {
+    return String(kind ?? "").replace(/-synthetic$/, "");
+}
 
 /** Foundry's generic actor and token placeholder. */
 export const MYSTERY_MAN = "icons/svg/mystery-man.svg";
@@ -63,12 +89,17 @@ export function resolveArt(config, type) {
  * Images that count as placeholders for a type: empty, Foundry's generic placeholder, the system's
  * Star Wars art, the addon's own art and, when the configuration changed, the art it had before.
  */
-function placeholders(type, previous) {
-    const known = new Set(["", MYSTERY_MAN, systemDefaultArt(type), addonDefaultArt(type)]);
-    const before = previous ? resolveArt(previous, type) : null;
-    if (before) {
-        known.add(before.art);
-        known.add(before.token);
+function placeholders(kind, previous) {
+    // Both variants of an NPC tier count, so a mech still showing the plain tier art gets the robot.
+    const type = baseType(kind);
+    const kinds = NPC_TYPES.has(type) ? [type, `${type}-synthetic`] : [kind];
+    const known = new Set(["", MYSTERY_MAN, systemDefaultArt(type), ...kinds.map(addonDefaultArt)]);
+    for (const each of kinds) {
+        const before = previous ? resolveArt(previous, each) : null;
+        if (before) {
+            known.add(before.art);
+            known.add(before.token);
+        }
     }
     return known;
 }

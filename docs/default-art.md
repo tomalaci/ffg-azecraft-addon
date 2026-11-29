@@ -14,8 +14,13 @@ detailed per tier:
 | Minion | Grey-blue figure with "M" in a hexagon; plain four-segment ring |
 | Rival | Figure with "R" in an octagon; eight-segment ring with inner brackets |
 | Nemesis | Figure with "N" in a decagon; twelve-segment double ring with more ticks and brackets |
+| Minion, Rival, Nemesis (mech, drone, robot) | The same tier frame and ring with a robot (antenna, amber visor eyes) and the tier's initial on its chest |
 | Character | Cyan figure in a hexagon |
 | Vehicle | Cyan ship silhouette |
+
+An NPC counts as a mech, drone or robot when its biography lists the ability **Mechanical:** or
+**Synthetic:** (as the book's mechs, drones and turrets and the homebrew ones do). The actor flag
+`ffg-azecraft-addon.synthetic` (true or false) overrides that.
 
 New actors get this art for both the portrait and the prototype token. An actor created with art
 already chosen (e.g. imported, or dropped from a compendium with its own art) keeps it.

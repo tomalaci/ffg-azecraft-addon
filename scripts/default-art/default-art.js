@@ -8,19 +8,25 @@
 import {
     ART_TYPES,
     MODULE_ID,
+    artKind,
+    isSynthetic,
     TYPE_LABELS,
     defaultArtConfig,
     normalizeArtConfig,
     placedTokenUpdate,
     placeholderUpdate,
-    resolveArt,
-    systemDefaultArt
+    resolveArt
 } from "./default-art-core.js";
 
 const SETTING = "defaultActorArt";
 const TEMPLATE = `modules/${MODULE_ID}/templates/default-art-config.hbs`;
 
 const { ApplicationV2, HandlebarsApplicationMixin, DialogV2 } = foundry.applications.api;
+
+/** An actor's art kind: its type, or the robot variant for mechs, drones and synthetics. */
+function kindOf(actor) {
+    return artKind(actor?.type, isSynthetic(actor?.system?.biography, actor?.getFlag?.(MODULE_ID, "synthetic") ?? actor?.flags?.[MODULE_ID]?.synthetic));
+}
 
 function readConfig() {
     return normalizeArtConfig(game.settings.get(MODULE_ID, SETTING));
@@ -30,15 +36,16 @@ function readConfig() {
 function findPlaceholders(config, previous = null) {
     const actors = [];
     for (const actor of game.actors) {
-        const update = placeholderUpdate({ type: actor.type, img: actor.img, token: actor.prototypeToken?.texture?.src }, config, previous);
-        if (update) actors.push({ actor, update });
+        const kind = kindOf(actor);
+        const update = placeholderUpdate({ type: kind, img: actor.img, token: actor.prototypeToken?.texture?.src }, config, previous);
+        if (update) actors.push({ actor, kind, update });
     }
 
     const tokens = [];
     for (const scene of game.scenes) {
         const updates = [];
         for (const token of scene.tokens) {
-            const src = placedTokenUpdate(token.actor?.type, token.texture?.src, config, previous);
+            const src = placedTokenUpdate(token.actor ? kindOf(token.actor) : undefined, token.texture?.src, config, previous);
             if (src) updates.push({ _id: token.id, "texture.src": src });
         }
         if (updates.length) tokens.push({ scene, updates });
@@ -71,7 +78,7 @@ async function offerReplacement(config, previous = null, { quietWhenNone = false
     }
 
     const byType = Object.fromEntries(ART_TYPES.map(type => [type, 0]));
-    for (const { actor } of found.actors) byType[actor.type] += 1;
+    for (const { kind } of found.actors) byType[kind] += 1;
     const rows = ART_TYPES.filter(type => byType[type])
         .map(type => `<li>${TYPE_LABELS[type]}: ${byType[type]}</li>`).join("");
 
@@ -128,8 +135,7 @@ export class DefaultArtConfig extends HandlebarsApplicationMixin(ApplicationV2) 
                 label: TYPE_LABELS[type],
                 art: config[type].art,
                 token: config[type].token,
-                preview: resolveArt(config, type),
-                systemArt: systemDefaultArt(type)
+                preview: resolveArt(config, type)
             })),
             buttons: [
                 { type: "button", action: "replaceExisting", icon: "fa-solid fa-wand-magic-sparkles", label: "Replace placeholders on existing actors" },
@@ -197,7 +203,7 @@ export function initDefaultArt() {
     game.settings.registerMenu(MODULE_ID, `${SETTING}Menu`, {
         name: "Default actor art",
         label: "Configure default art",
-        hint: "Portrait and token art that new minions, rivals, nemeses, characters and vehicles get instead of the Star Wars placeholders.",
+        hint: "Portrait and token art that new minions, rivals, nemeses (with a robot variant for mechs and drones), characters and vehicles get instead of the Star Wars placeholders.",
         icon: "fa-solid fa-image-portrait",
         type: DefaultArtConfig,
         restricted: true
@@ -208,7 +214,7 @@ export function initDefaultArt() {
     // Runs after the system's _preCreate has filled in its Star Wars placeholder.
     Hooks.on("preCreateActor", (actor, data, options, userId) => {
         if (userId !== game.user.id) return;
-        const update = placeholderUpdate({ type: actor.type, img: actor.img, token: actor.prototypeToken?.texture?.src }, readConfig());
+        const update = placeholderUpdate({ type: kindOf(actor), img: actor.img, token: actor.prototypeToken?.texture?.src }, readConfig());
         if (!update) return;
         const source = {};
         if (update.img) source.img = update.img;

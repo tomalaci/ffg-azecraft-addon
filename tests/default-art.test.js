@@ -77,3 +77,21 @@ test("placed tokens swap only placeholder images", () => {
     assert.equal(placedTokenUpdate("minion", "", custom), null);
     assert.equal(placedTokenUpdate(undefined, systemDefaultArt("minion"), custom), null);
 });
+
+test("mechs, drones and synthetics get the robot variant of their tier", async () => {
+    const { artKind, isSynthetic } = await import("../scripts/default-art/default-art-core.js");
+    assert.ok(isSynthetic("<p><strong>• Mechanical:</strong> Does not need to breathe</p>"));
+    assert.ok(isSynthetic("Synthetic: immune to poison"));
+    assert.ok(!isSynthetic("<p>Mechanics 2. A mechanical genius.</p>"));
+    assert.equal(isSynthetic("Mechanical: yes", false), false);
+    assert.equal(artKind("rival", true), "rival-synthetic");
+    assert.equal(artKind("vehicle", true), "vehicle");
+    assert.equal(artKind("minion", false), "minion");
+
+    // A mech still showing the plain tier art (or the system's) gets the robot; chosen art stays.
+    const robot = addonDefaultArt("rival-synthetic");
+    assert.deepEqual(placeholderUpdate({ type: "rival-synthetic", img: addonDefaultArt("rival"), token: addonDefaultArt("rival") }, defaultArtConfig()), { img: robot, token: robot });
+    assert.deepEqual(placeholderUpdate({ type: "rival-synthetic", img: systemDefaultArt("rival") }, defaultArtConfig()), { img: robot, token: robot });
+    assert.equal(placeholderUpdate({ type: "rival-synthetic", img: "worlds/me/ymir.webp", token: "worlds/me/ymir.webp" }, defaultArtConfig()), null);
+    assert.equal(placedTokenUpdate("minion-synthetic", addonDefaultArt("minion"), defaultArtConfig()), addonDefaultArt("minion-synthetic"));
+});
