@@ -81,10 +81,10 @@ Hooks.once("init", () => {
     registerToolbarButton({
         id: "item-maker",
         order: 27,
-        label: "Item Maker",
-        icon: "fa-solid fa-hammer",
-        tooltip: "Make a weapon, armour, gear or an attachment with properties and an icon; priced from the price table",
-        isActive: () => Boolean(foundry.applications.instances.get("azecraft-item-maker")),
+        label: "Market",
+        icon: "fa-solid fa-store",
+        tooltip: "Browse the world's items and vehicles by price and rarity, or make a new item or vehicle",
+        isActive: () => Boolean(foundry.applications.instances.get("azecraft-market")),
         onClick: async () => {
             await ItemMakerApp.toggle();
             refreshToolbar();

@@ -1,0 +1,115 @@
+<div class="azmk-browse">
+    <div class="azmk-filters">
+        <input type="search" class="azmk-search" placeholder="Search names, stats, folders…" value="{{filters.query}}" data-azmk-filter="query" aria-label="Search">
+        <label class="azmk-range" data-tooltip="Rarity from–to (0–10)">
+            <span class="azim-label">Rarity</span>
+            <input type="number" min="0" max="20" step="1" value="{{filters.rarityMin}}" data-azmk-filter="rarityMin" aria-label="Lowest rarity">
+            <span>–</span>
+            <input type="number" min="0" max="20" step="1" value="{{filters.rarityMax}}" data-azmk-filter="rarityMax" aria-label="Highest rarity">
+        </label>
+        <label class="azmk-range azmk-range--price">
+            <span class="azim-label">Price</span>
+            <input type="number" min="0" step="1" value="{{filters.priceMin}}" data-azmk-filter="priceMin" aria-label="Lowest price">
+            <span>–</span>
+            <input type="number" min="0" step="1" value="{{filters.priceMax}}" data-azmk-filter="priceMax" aria-label="Highest price">
+        </label>
+        <select data-azmk-filter="restricted" aria-label="Restricted items">
+            <option value="any" {{#if (eq filters.restricted "any")}}selected{{/if}}>Restricted too</option>
+            <option value="hide" {{#if (eq filters.restricted "hide")}}selected{{/if}}>No restricted</option>
+            <option value="only" {{#if (eq filters.restricted "only")}}selected{{/if}}>Only restricted</option>
+        </select>
+        <label class="azmk-check" data-tooltip="Also list entries without a price">
+            <input type="checkbox" {{#if filters.unpriced}}checked{{/if}} data-azmk-filter="unpriced"> Unpriced
+        </label>
+        <button type="button" data-action="marketReset" data-tooltip="Clear the filters"><i class="fa-solid fa-filter-circle-xmark" inert></i></button>
+    </div>
+
+    <div class="azmk-types" role="group" aria-label="Types (Shift-click for several)">
+        {{#each types as |t|}}
+        <button type="button" class="azmk-chip {{#if t.active}}azmk-chip--on{{/if}}" data-action="marketType" data-azmk-type="{{t.key}}" aria-pressed="{{t.active}}" data-tooltip="Only {{t.plural}} (Shift-click to add)"><i class="{{t.icon}}" inert></i> {{t.plural}} <span class="azim-muted">{{t.count}}</span></button>
+        {{/each}}
+        <span class="azmk-folder">
+            <select data-azmk-filter="folder" aria-label="Folder">
+                <option value="">All folders</option>
+                {{#each folders as |f|}}
+                <option value="{{f.path}}" {{#if f.selected}}selected{{/if}}>{{f.path}}{{#if f.hidden}} (hidden){{/if}}</option>
+                {{/each}}
+            </select>
+            {{#if (and isGM selectedFolder)}}
+            <button type="button" data-action="marketHideFolder" data-folder-id="{{selectedFolder.id}}" data-tooltip="{{#if selectedFolder.hidden}}Players can't see this folder in the Market: show it{{else}}Hide this folder (and its subfolders) from players in the Market{{/if}}">
+                <i class="fa-solid {{#if selectedFolder.hidden}}fa-eye-slash{{else}}fa-eye{{/if}}" inert></i> {{#if selectedFolder.hidden}}Hidden from players{{else}}Shown to players{{/if}}
+            </button>
+            {{/if}}
+        </span>
+    </div>
+
+    <div class="azmk-table-wrap">
+        <table class="azmk-table">
+            <thead>
+                <tr>
+                    {{#each columns as |c|}}
+                    {{#if c.key}}
+                    <th scope="col" class="{{#if c.numeric}}azmk-num{{/if}} {{#if c.sorted}}azmk-sorted{{/if}} {{#if c.desc}}azmk-desc{{/if}}" data-azmk-sort="{{c.key}}" aria-sort="{{#if c.sorted}}{{#if c.desc}}descending{{else}}ascending{{/if}}{{else}}none{{/if}}">
+                        <button type="button" data-action="marketSort" {{#if c.tooltip}}data-tooltip="{{c.tooltip}}"{{/if}}>{{c.label}} <i class="fa-solid fa-sort-up azmk-asc-icon" inert></i><i class="fa-solid fa-sort-down azmk-desc-icon" inert></i></button>
+                    </th>
+                    {{else}}
+                    <th scope="col">{{c.label}}</th>
+                    {{/if}}
+                    {{/each}}
+                </tr>
+            </thead>
+            <tbody data-azmk-rows>
+                {{#each rows as |r|}}
+                <tr data-uuid="{{r.uuid}}" data-document-name="{{r.documentName}}" {{#if @root.isGM}}draggable="true"{{/if}} class="{{#if r.hidden}}azmk-row--hidden{{/if}}">
+                    <td class="azmk-name">
+                        <div>
+                            <button type="button" data-action="marketDetails" data-tooltip="Details">
+                                <img src="{{r.img}}" alt="" loading="lazy"> <span>{{r.name}}</span>
+                            </button>
+                            {{#if r.canOpen}}<button type="button" class="azmk-open" data-action="marketOpen" data-tooltip="Open the sheet" aria-label="Open the sheet of {{r.name}}"><i class="fa-solid fa-arrow-up-right-from-square" inert></i></button>{{/if}}
+                        </div>
+                    </td>
+                    <td class="azmk-type"><i class="{{r.typeIcon}}" inert></i> {{r.typeLabel}}</td>
+                    <td class="azmk-stats">{{r.stats}}</td>
+                    <td class="azmk-num">{{r.priceText}}</td>
+                    <td class="azmk-num" data-tooltip="{{r.rarityTip}}">{{r.rarity}}{{#if r.restricted}} <span class="azmk-restricted">R</span>{{/if}}</td>
+                    <td class="azmk-num">{{r.encumbrance}}</td>
+                    <td class="azmk-folder-cell azim-muted">{{r.folder}}{{#if r.hidden}} <i class="fa-solid fa-eye-slash" data-tooltip="Hidden from players" inert></i>{{/if}}</td>
+                </tr>
+                {{/each}}
+            </tbody>
+        </table>
+        <p class="azmk-empty azim-muted" data-azmk-empty hidden>Nothing matches the filters.</p>
+    </div>
+
+    <div class="azmk-foot">
+        <span class="azim-muted"><span data-azmk-count>{{total}}</span> listed{{#if isGM}} · drag a row onto a sheet to give it{{/if}}</span>
+        <details class="azmk-guide">
+            <summary><i class="fa-solid fa-circle-info" inert></i> Rarity guide</summary>
+            <div class="azmk-guide-body">
+                <p>{{guide.find}}</p>
+                <table>
+                    <thead><tr><th>Rarity</th><th>Difficulty</th><th>For example</th></tr></thead>
+                    <tbody>
+                        {{#each guide.levels as |l|}}
+                        <tr><td>{{l.range}}</td><td>{{l.label}} ({{l.dice}} {{#if (eq l.dice 1)}}die{{else}}dice{{/if}})</td><td>{{l.note}}</td></tr>
+                        {{/each}}
+                    </tbody>
+                </table>
+                <table>
+                    <thead><tr><th>Rarity</th><th>Where you look</th></tr></thead>
+                    <tbody>
+                        {{#each guide.modifiers as |m|}}
+                        <tr><td>{{m.value}}</td><td>{{m.note}}</td></tr>
+                        {{/each}}
+                    </tbody>
+                </table>
+                <p>{{guide.selling}}</p>
+                <p class="azim-muted">R: restricted (illegal to own in most places; bought on the black market with Streetwise).</p>
+            </div>
+        </details>
+        {{#if isGM}}
+        <button type="button" data-action="marketExport" data-tooltip="Write the rows shown (filtered and sorted) into the journal entry “Price list”, readable by everyone"><i class="fa-solid fa-book" inert></i> Export to journal</button>
+        {{/if}}
+    </div>
+</div>

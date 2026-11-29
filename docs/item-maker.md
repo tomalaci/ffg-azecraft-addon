@@ -1,7 +1,8 @@
 # Item Maker
 
-**Item Maker** in the toolbar (next to the Scene list) opens a window where anyone, players and GMs,
-can make an item:
+**Market** in the toolbar (next to the Scene list), tab **Item Maker**, is where anyone, players and
+GMs, can make an item (the other tabs: [Browse](market.md), [Vehicle Maker](vehicle-maker.md) and the
+price table):
 
 - **Type**: Weapon, Armour, Gear or Attachment.
 - **Name**, and the stats that type has: skill, damage, critical rating, range and special for
@@ -55,7 +56,7 @@ it, and remove one with ×. The list is a world setting shared by every GM.
 
 ## Price table
 
-**Price table** (at the end of the type buttons) shows what each stat point and property adds to a
+**Price table** (the Market's last tab) shows what each stat point and property adds to a
 made item's price. Everyone can read it; GMs can change it and click **Save** (a world setting).
 Changed values are marked, and the defaults are listed beside them. An empty field goes back to its
 default, and **Reset to defaults** puts the whole table back.
@@ -103,4 +104,4 @@ Files: `scripts/item-maker/item-maker-core.js` (rules: types, drafts, item data,
 paths; unit-tested in `tests/item-maker-core.test.js`), `scripts/item-maker/item-prices.js` (price table
 rows, default property prices and recommended ranks, the price, crafting and design warnings;
 `tests/item-prices.test.js`),
-`scripts/item-maker/item-maker.js` (window, socket relay, settings), `templates/item-maker/item-maker.hbs`, `styles/item-maker.css`.
+`scripts/item-maker/item-maker.js` (the Market window, settings), `scripts/market/gm-relay.js` (socket relay to the GM), `templates/item-maker/item-maker.hbs`, `styles/item-maker.css`.

@@ -1,0 +1,339 @@
+/**
+ * Market › Browse: every weapon, armour, gear, attachment, vehicle, vehicle weapon and vehicle
+ * attachment in the world, with price, rarity and key stats; sortable and filterable, with a rarity
+ * guide. GMs can drag rows onto sheets, hide folders from players and export the list as a journal.
+ *
+ * Players see what the GMs have not hidden, including documents they have no permission for (Foundry
+ * sends every world document to every client); opening a sheet still needs permission.
+ */
+
+import { MARKET_TYPES, RARITY_GUIDE, SORT_KEYS, defaultFilters, filterEntries, marketEntry, priceListHtml, qualitiesText, rarityDifficulty, sortEntries } from "./market-core.js";
+
+const MODULE_ID = "ffg-azecraft-addon";
+const HIDDEN_SETTING = "marketHiddenFolders";
+const JOURNAL_FLAG = "marketPriceList";
+
+/** Filters and sort order, kept while the window is closed (this client only). */
+const state = { filters: defaultFilters(), sort: "price", direction: "asc" };
+
+/** "Parent › Child" for a folder. */
+function folderPath(folder) {
+    const names = [];
+    for (let f = folder; f; f = f.folder) names.unshift(f.name);
+    return names.join(" › ");
+}
+
+function hiddenFolders() {
+    const stored = game.settings.get(MODULE_ID, HIDDEN_SETTING);
+    return new Set(Array.isArray(stored) ? stored : []);
+}
+
+/** Whether a document sits in a hidden folder (or below one). */
+function inHidden(doc, hidden) {
+    for (let f = doc.folder; f; f = f.folder) if (hidden.has(f.id)) return true;
+    return false;
+}
+
+function marketDocuments() {
+    const items = game.items.filter(item => MARKET_TYPES[item.type] && MARKET_TYPES[item.type].doc === "Item");
+    const vehicles = game.actors.filter(actor => actor.type === "vehicle");
+    return [...items, ...vehicles];
+}
+
+/** The rows this user sees. */
+export function marketEntries() {
+    const hidden = hiddenFolders();
+    return marketDocuments()
+        .filter(doc => game.user.isGM || !inHidden(doc, hidden))
+        .map(doc => ({
+            ...marketEntry({
+                uuid: doc.uuid,
+                type: doc.type,
+                name: doc.name,
+                img: doc.img,
+                system: doc.system,
+                folder: folderPath(doc.folder),
+                canOpen: doc.testUserPermission(game.user, "LIMITED")
+            }),
+            hidden: game.user.isGM && inHidden(doc, hidden),
+            documentName: doc.documentName
+        }));
+}
+
+/** Folders that hold something the Market lists, as {id, path, hidden}, sorted by path. */
+function marketFolders(entriesByFolder) {
+    const hidden = hiddenFolders();
+    const seen = new Map();
+    for (const doc of marketDocuments()) {
+        for (let f = doc.folder; f; f = f.folder) {
+            if (!game.user.isGM && inHidden(doc, hidden)) break;
+            const path = folderPath(f);
+            if (!seen.has(path)) seen.set(path, { id: f.id, path, hidden: hidden.has(f.id), count: entriesByFolder.get(path) ?? 0 });
+        }
+    }
+    return [...seen.values()].sort((a, b) => a.path.localeCompare(b.path));
+}
+
+export function marketContext() {
+    const entries = sortEntries(marketEntries(), state.sort, state.direction);
+    const byFolder = new Map();
+    for (const entry of entries) byFolder.set(entry.folder, (byFolder.get(entry.folder) ?? 0) + 1);
+    const folders = marketFolders(byFolder);
+    const selected = folders.find(f => f.path === state.filters.folder);
+    const types = new Set(state.filters.types);
+    return {
+        isGM: game.user.isGM,
+        filters: state.filters,
+        sort: state.sort,
+        direction: state.direction,
+        types: Object.entries(MARKET_TYPES).map(([key, t]) => ({ key, ...t, active: types.has(key), count: entries.filter(e => e.type === key).length })),
+        folders: folders.map(f => ({ ...f, selected: f.path === state.filters.folder })),
+        selectedFolder: selected ?? null,
+        columns: [
+            { key: "name", label: "Name" },
+            { key: "type", label: "Type" },
+            { key: null, label: "Stats" },
+            { key: "price", label: "Price", numeric: true },
+            { key: "rarity", label: "Rarity", numeric: true },
+            { key: "encumbrance", label: "Enc", numeric: true, tooltip: "Encumbrance (vehicles: cargo capacity)" },
+            { key: "folder", label: "Folder" }
+        ].map(c => ({ ...c, sorted: c.key === state.sort, desc: c.key === state.sort && state.direction === "desc" })),
+        rows: entries.map(entry => {
+            const difficulty = rarityDifficulty(entry.rarity);
+            return {
+                ...entry,
+                typeLabel: MARKET_TYPES[entry.type].label,
+                typeIcon: MARKET_TYPES[entry.type].icon,
+                priceText: entry.price.toLocaleString(),
+                rarityTip: `${difficulty.label} to find${difficulty.upgrades ? `, upgraded ${difficulty.upgrades}×` : ""}${entry.restricted ? " · restricted" : ""}`,
+                img: entry.img || "icons/svg/item-bag.svg"
+            };
+        }),
+        guide: RARITY_GUIDE,
+        total: entries.length
+    };
+}
+
+/* -------------------------------------------- */
+/*  Filtering in place (no re-render)           */
+/* -------------------------------------------- */
+
+/** Show the rows that pass the filters, in the sort order, and update the count. */
+function apply(app, root) {
+    const tbody = root.querySelector("[data-azmk-rows]");
+    if (!tbody) return;
+    // Open details close (their rows would not follow the sorting).
+    for (const details of tbody.querySelectorAll("tr.azmk-details")) details.remove();
+    for (const row of tbody.querySelectorAll("tr.azmk-row--open")) row.classList.remove("azmk-row--open");
+    const rows = new Map([...tbody.querySelectorAll("tr[data-uuid]")].map(row => [row.dataset.uuid, row]));
+    const entries = app.marketRows ?? [];
+    const shown = sortEntries(filterEntries(entries, state.filters), state.sort, state.direction);
+    const keep = new Set(shown.map(e => e.uuid));
+    for (const [uuid, row] of rows) row.hidden = !keep.has(uuid);
+    const fragment = document.createDocumentFragment();
+    for (const entry of shown) {
+        const row = rows.get(entry.uuid);
+        if (row) fragment.append(row);
+    }
+    tbody.prepend(fragment);
+    const empty = root.querySelector("[data-azmk-empty]");
+    if (empty) empty.hidden = shown.length > 0;
+    const count = root.querySelector("[data-azmk-count]");
+    if (count) count.textContent = shown.length === entries.length ? `${entries.length}` : `${shown.length} of ${entries.length}`;
+    for (const th of root.querySelectorAll("[data-azmk-sort]")) {
+        const on = th.dataset.azmkSort === state.sort;
+        th.classList.toggle("azmk-sorted", on);
+        th.classList.toggle("azmk-desc", on && state.direction === "desc");
+        th.setAttribute("aria-sort", on ? (state.direction === "desc" ? "descending" : "ascending") : "none");
+    }
+    for (const chip of root.querySelectorAll("[data-azmk-type]")) {
+        const on = state.filters.types.includes(chip.dataset.azmkType);
+        chip.classList.toggle("azmk-chip--on", on);
+        chip.setAttribute("aria-pressed", String(on));
+    }
+}
+
+export function bindMarket(app, root) {
+    // Rows for filtering, from the same data the template rendered.
+    app.marketRows = marketEntries();
+    const read = input => {
+        const key = input.dataset.azmkFilter;
+        if (!key) return;
+        state.filters = { ...state.filters, [key]: input.type === "checkbox" ? input.checked : input.value };
+        if (key === "folder") {
+            app.render({ parts: ["body"] });
+            return;
+        }
+        apply(app, root);
+    };
+    const bar = root.querySelector(".azmk-browse");
+    bar?.addEventListener("input", event => {
+        if (event.target.type !== "checkbox" && event.target.tagName !== "SELECT") read(event.target);
+    });
+    // Text and numbers already updated on input; their change (on blur) would close open details.
+    bar?.addEventListener("change", event => {
+        if (event.target.type === "checkbox" || event.target.tagName === "SELECT") read(event.target);
+    });
+    // Rows drag onto sheets (GMs: dragging gives the item, so players browse only).
+    if (game.user.isGM) {
+        root.querySelector("[data-azmk-rows]")?.addEventListener("dragstart", event => {
+            const row = event.target.closest?.("tr[data-uuid]");
+            if (!row) return;
+            event.dataTransfer.setData("text/plain", JSON.stringify({ type: row.dataset.documentName, uuid: row.dataset.uuid }));
+        });
+    }
+    apply(app, root);
+}
+
+/* -------------------------------------------- */
+/*  Actions                                     */
+/* -------------------------------------------- */
+
+async function exportJournal(app) {
+    if (!game.user.isGM) return;
+    const rows = sortEntries(filterEntries(app.marketRows ?? marketEntries(), state.filters), state.sort, state.direction)
+        .filter(entry => !entry.hidden);
+    if (!rows.length) {
+        ui.notifications.warn("Nothing to export: no rows pass the filters.");
+        return;
+    }
+    const date = new Date().toISOString().slice(0, 10);
+    const html = priceListHtml(rows, { note: `From the Market on ${date}: ${rows.length} entries, as filtered and sorted there. Export again to refresh.` });
+    let journal = game.journal.find(j => j.getFlag(MODULE_ID, JOURNAL_FLAG));
+    if (journal) {
+        const page = journal.pages.contents[0];
+        if (page) await page.update({ "text.content": html });
+        else await journal.createEmbeddedDocuments("JournalEntryPage", [{ name: "Price list", type: "text", text: { content: html } }]);
+    } else {
+        journal = await JournalEntry.implementation.create({
+            name: "Price list",
+            ownership: { default: CONST.DOCUMENT_OWNERSHIP_LEVELS.OBSERVER },
+            flags: { [MODULE_ID]: { [JOURNAL_FLAG]: true } },
+            pages: [{ name: "Price list", type: "text", text: { content: html } }]
+        });
+    }
+    ui.notifications.info(`Price list exported (${rows.length} entries).`);
+    journal?.sheet?.render(true);
+}
+
+/** The details under a row: description, qualities, special, and a vehicle's weapons. */
+async function detailsHtml(doc) {
+    const escape = foundry.utils.escapeHTML;
+    const system = doc.system ?? {};
+    const parts = [];
+    const vehicle = doc.documentName === "Actor";
+    const qualities = qualitiesText(system.itemmodifier);
+    if (qualities) parts.push(`<p><strong>Qualities:</strong> ${escape(qualities)}</p>`);
+    const special = system.special?.value;
+    if (special) parts.push(`<p><strong>Special:</strong> ${escape(String(special))}</p>`);
+    if (vehicle) {
+        const stats = system.stats ?? {};
+        const defence = ["fore", "port", "starboard", "aft"].map(side => `${side} ${Number(stats.shields?.[side]) || 0}`).join(", ");
+        parts.push(`<p><strong>Defence:</strong> ${escape(defence)} · <strong>Crew:</strong> ${escape(Object.values(stats.crew ?? {}).map(c => c?.role ?? c).filter(v => typeof v === "string").join(", ") || "–")} · <strong>Passengers:</strong> ${Number(stats.passengerCapacity?.value) || 0}</p>`);
+        const weapons = doc.items.filter(item => item.type === "shipweapon").map(item => {
+            const q = qualitiesText(item.system.itemmodifier);
+            return `<li>${escape(item.name)} (Dam ${Number(item.system.damage?.value) || 0}, Crit ${Number(item.system.crit?.value) || "–"}, ${escape(item.system.range?.value ?? "")}${q ? `; ${escape(q)}` : ""})</li>`;
+        });
+        if (weapons.length) parts.push(`<p><strong>Weapons:</strong></p><ul>${weapons.join("")}</ul>`);
+    }
+    const description = vehicle ? system.biography : system.description;
+    if (description) {
+        const html = await foundry.applications.ux.TextEditor.implementation.enrichHTML(String(description), { secrets: doc.isOwner, relativeTo: doc });
+        parts.push(`<div class="azmk-description">${html}</div>`);
+    }
+    return parts.join("") || '<p class="azim-muted">No description.</p>';
+}
+
+export const MARKET_ACTIONS = {
+    /** Show or hide a row's details (everyone; players usually cannot open the sheets). */
+    async marketDetails(event, target) {
+        const row = target.closest("tr[data-uuid]");
+        if (!row) return;
+        const open = row.nextElementSibling?.classList.contains("azmk-details") ? row.nextElementSibling : null;
+        if (open) {
+            open.remove();
+            row.classList.remove("azmk-row--open");
+            return;
+        }
+        const doc = await fromUuid(row.dataset.uuid);
+        if (!doc) return;
+        const details = document.createElement("tr");
+        details.className = "azmk-details";
+        details.innerHTML = `<td colspan="7">${await detailsHtml(doc)}</td>`;
+        row.after(details);
+        row.classList.add("azmk-row--open");
+    },
+    marketSort(event, target) {
+        const key = target.closest("[data-azmk-sort]")?.dataset.azmkSort;
+        if (!SORT_KEYS.includes(key)) return;
+        if (state.sort === key) state.direction = state.direction === "asc" ? "desc" : "asc";
+        else {
+            state.sort = key;
+            state.direction = "asc";
+        }
+        apply(this, this.element);
+    },
+    marketType(event, target) {
+        const type = target.dataset.azmkType;
+        const types = new Set(state.filters.types);
+        // Shift or Ctrl adds to the selection; a plain click shows only that type (again: all types).
+        if (event.shiftKey || event.ctrlKey || event.metaKey) {
+            if (types.has(type)) types.delete(type);
+            else types.add(type);
+        } else if (types.size === 1 && types.has(type)) types.clear();
+        else {
+            types.clear();
+            types.add(type);
+        }
+        state.filters = { ...state.filters, types: [...types] };
+        apply(this, this.element);
+    },
+    marketReset() {
+        state.filters = defaultFilters();
+        this.render({ parts: ["body"] });
+    },
+    async marketOpen(event, target) {
+        const doc = await fromUuid(target.closest("[data-uuid]")?.dataset.uuid);
+        if (!doc) return;
+        if (doc.testUserPermission(game.user, "LIMITED")) doc.sheet?.render(true);
+    },
+    async marketHideFolder(event, target) {
+        if (!game.user.isGM) return;
+        const id = target.dataset.folderId;
+        const hidden = hiddenFolders();
+        if (hidden.has(id)) hidden.delete(id);
+        else hidden.add(id);
+        await game.settings.set(MODULE_ID, HIDDEN_SETTING, [...hidden]);
+    },
+    marketExport() {
+        return exportJournal(this);
+    }
+};
+
+/* -------------------------------------------- */
+/*  Setup                                       */
+/* -------------------------------------------- */
+
+export function initMarket(App) {
+    const rerender = foundry.utils.debounce(() => {
+        const app = foundry.applications.instances.get(App.DEFAULT_OPTIONS.id);
+        if (app?.rendered && app.view === "market") app.render({ parts: ["body"] });
+    }, 300);
+    game.settings.register(MODULE_ID, HIDDEN_SETTING, {
+        name: "Market: folders hidden from players",
+        scope: "world",
+        config: false,
+        type: Array,
+        default: [],
+        onChange: rerender
+    });
+    const relevant = doc => (doc.documentName === "Actor" ? doc.type === "vehicle" : Boolean(MARKET_TYPES[doc.type])) && !doc.parent;
+    for (const name of ["Item", "Actor"]) {
+        for (const event of ["create", "update", "delete"]) {
+            Hooks.on(`${event}${name}`, doc => {
+                if (relevant(doc)) rerender();
+            });
+        }
+    }
+    for (const event of ["createFolder", "updateFolder", "deleteFolder"]) Hooks.on(event, rerender);
+}

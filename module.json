@@ -39,6 +39,8 @@
         "styles/xp.css",
         "styles/share.css",
         "styles/item-maker.css",
+        "styles/market.css",
+        "styles/vehicle-maker.css",
         "styles/desires.css",
         "styles/fog.css",
         "styles/range-bands.css",

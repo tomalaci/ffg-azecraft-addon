@@ -1,7 +1,10 @@
-{{#if pricesView}}
+{{#if marketView}}
+{{> "modules/ffg-azecraft-addon/templates/market/browse.hbs"}}
+{{else if vehicleView}}
+{{> "modules/ffg-azecraft-addon/templates/market/vehicle-maker.hbs"}}
+{{else if pricesView}}
 <div class="azim-prices">
     <div class="azim-prices-head">
-        <button type="button" data-action="showPrices"><i class="fa-solid fa-arrow-left" inert></i> Back to the form</button>
         <span class="azim-muted">{{#if isGM}}What each stat point and property adds to a made item's price. Changed values are marked; empty fields go back to the default.{{else}}What each stat point and property adds to a made item's price (set by the GMs).{{/if}}</span>
     </div>
     {{#each sections as |section|}}
@@ -53,7 +56,6 @@
             {{#each types as |t|}}
             <button type="button" class="azim-type {{#if t.selected}}azim-type--on{{/if}}" data-action="setType" data-type="{{t.key}}" role="radio" aria-checked="{{t.selected}}"><i class="{{t.icon}}" inert></i> {{t.label}}</button>
             {{/each}}
-            <button type="button" class="azim-type azim-prices-button" data-action="showPrices" data-tooltip="What stats and properties cost"><i class="fa-solid fa-table" inert></i> Price table</button>
         </div>
 
         <div class="azim-head">

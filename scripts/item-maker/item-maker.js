@@ -1,5 +1,8 @@
 /**
- * Item Maker (toolbar tab, everyone): make a weapon, armour, gear or an attachment, with stats, item
+ * The Market window (toolbar tab, everyone), with four views: Browse (market-browse.js), Item Maker
+ * (this file), Vehicle Maker (vehicle-maker.js) and the price table (this file).
+ *
+ * Item Maker: make a weapon, armour, gear or an attachment, with stats, item
  * properties and an icon from the icon folders GMs allow. Its price is worked out from the price
  * table (GMs edit it in the Item Maker). New items go to the Item folder
  * "Item Maker › <creator's name>", owned by their creator and visible to everyone.
@@ -11,6 +14,9 @@
  */
 
 import { SceneSpaceApp } from "../ui/scene-space.js";
+import { ask, initGMRelay, queueGM, registerRelay, runsLocally } from "../market/gm-relay.js";
+import { MARKET_ACTIONS, bindMarket, initMarket, marketContext } from "../market/market-browse.js";
+import { VEHICLE_ACTIONS, bindVehicleMaker, initVehicleMaker, vehicleContext } from "../market/vehicle-maker.js";
 import { CRAFT_SKILLS, PRICE_SECTIONS, craftingHtml, craftingPlan, designWarnings, duration, normalizeTable, priceBreakdown, priceHtml, propertyFallback, propertyKey, warningsHtml } from "./item-prices.js";
 import {
     DEFAULT_ICON_PATHS,
@@ -35,15 +41,24 @@ import {
 } from "./item-maker-core.js";
 
 const MODULE_ID = "ffg-azecraft-addon";
-const SOCKET = `module.${MODULE_ID}`;
 const TEMPLATE = `modules/${MODULE_ID}/templates/item-maker/item-maker.hbs`;
+const NAV_TEMPLATE = `modules/${MODULE_ID}/templates/market/nav.hbs`;
+const MARKET_TEMPLATE = `modules/${MODULE_ID}/templates/market/browse.hbs`;
+const VEHICLE_TEMPLATE = `modules/${MODULE_ID}/templates/market/vehicle-maker.hbs`;
+
+/** The Market's views, in tab order. */
+const VIEWS = [
+    { key: "market", label: "Browse", icon: "fa-solid fa-store" },
+    { key: "form", label: "Item Maker", icon: "fa-solid fa-hammer" },
+    { key: "vehicle", label: "Vehicle Maker", icon: "fa-solid fa-shuttle-space" },
+    { key: "prices", label: "Price table", icon: "fa-solid fa-table" }
+];
 const PATHS_SETTING = "itemMakerIconPaths";
 const PRICES_SETTING = "itemMakerPriceTable";
 /** The system's item helpers (served by Foundry; not resolvable at lint time). */
 const SYSTEM_ITEM_HELPERS = "/systems/starwarsffg/modules/helpers/item-helpers.js";
 const FOLDER_FLAG = "itemMakerFolder";
 const ITEM_FLAG = "itemMaker";
-const REQUEST_TIMEOUT = 20000;
 /** Icons shown at once in a folder (the filter narrows the rest). */
 const ICON_LIMIT = 300;
 
@@ -135,43 +150,6 @@ function plainText(html) {
 /* -------------------------------------------- */
 /*  Requests (players relay through the GM)     */
 /* -------------------------------------------- */
-
-const pending = new Map();
-
-function isActiveGM() {
-    return game.user.isGM && game.user === game.users.activeGM;
-}
-
-/** Ask the active GM's client; resolves with its reply or rejects after a timeout. */
-function ask(type, payload) {
-    if (!game.users.activeGM) return Promise.reject(new Error("A GM needs to be online for this."));
-    const requestId = foundry.utils.randomID(16);
-    return new Promise((resolve, reject) => {
-        const timer = setTimeout(() => {
-            pending.delete(requestId);
-            reject(new Error("No answer from the GM's client. Try again in a moment."));
-        }, REQUEST_TIMEOUT);
-        pending.set(requestId, { resolve, reject, timer });
-        game.socket.emit(SOCKET, { type, requestId, ...payload }, { recipients: [game.users.activeGM.id] });
-    });
-}
-
-function answer(message) {
-    const request = pending.get(message.requestId);
-    if (!request || message.userId !== game.user.id) return;
-    clearTimeout(request.timer);
-    pending.delete(message.requestId);
-    if (message.error) request.reject(new Error(message.error));
-    else request.resolve(message.result);
-}
-
-/** One GM task at a time, so two requests never both create the same folder. */
-let gmQueue = Promise.resolve();
-function queueGM(task) {
-    const run = gmQueue.then(task);
-    gmQueue = run.catch(() => {});
-    return run;
-}
 
 /**
  * Icons and subfolders of a folder inside the allowed icon folders. For a player (relayed), folders
@@ -265,29 +243,10 @@ async function copyPropertyEffects(item, draft, properties) {
  * @returns {Promise<Item|null>}
  */
 export async function createItem(draft) {
-    if (isActiveGM() || (game.user.isGM && !game.users.activeGM)) return queueGM(() => createFor(draft, game.user));
+    if (runsLocally()) return queueGM(() => createFor(draft, game.user));
     // Other GMs go through the active GM too, so two GMs never create the same folder at once.
     const { uuid } = await ask("itemMakerCreate", { draft });
     return fromUuid(uuid);
-}
-
-function onSocket(message, senderId) {
-    // Replies only count from a GM (anyone could send a message with the right request id).
-    if (message?.type === "itemMakerReply") return game.users.get(senderId)?.isGM ? answer(message) : undefined;
-    if (!isActiveGM()) return;
-    const user = game.users.get(senderId);
-    if (!user || user.isSelf) return;
-    const reply = (result, error) => game.socket.emit(SOCKET, { type: "itemMakerReply", requestId: message.requestId, userId: user.id, result, error }, { recipients: [user.id] });
-
-    if (message.type === "itemMakerBrowse") {
-        browse(message.path, { forPlayer: !user.isGM }).then(result => reply(result), error => reply(null, error.message));
-    } else if (message.type === "itemMakerCreate") {
-        queueGM(() => createFor(message.draft ?? {}, user))
-            .then(item => reply({ uuid: item.uuid }), error => {
-                console.warn("Azecraft | Item Maker: could not create an item", error);
-                reply(null, error.message || "The item could not be created.");
-            });
-    }
 }
 
 /* -------------------------------------------- */
@@ -296,10 +255,13 @@ function onSocket(message, senderId) {
 
 export class ItemMakerApp extends SceneSpaceApp {
     static DEFAULT_OPTIONS = {
-        id: "azecraft-item-maker",
-        classes: ["azecraft-item-maker"],
-        window: { title: "Item Maker", icon: "fa-solid fa-hammer" },
+        id: "azecraft-market",
+        classes: ["azecraft-item-maker", "azecraft-market"],
+        window: { title: "Market", icon: "fa-solid fa-store" },
         actions: {
+            ...MARKET_ACTIONS,
+            ...VEHICLE_ACTIONS,
+            setView: ItemMakerApp.#onSetView,
             setType: ItemMakerApp.#onSetType,
             togglePicker: ItemMakerApp.#onTogglePicker,
             pickIcon: ItemMakerApp.#onPickIcon,
@@ -312,13 +274,13 @@ export class ItemMakerApp extends SceneSpaceApp {
             addRoot: ItemMakerApp.#onAddRoot,
             removeRoot: ItemMakerApp.#onRemoveRoot,
             browseRoot: ItemMakerApp.#onBrowseRoot,
-            showPrices: ItemMakerApp.#onShowPrices,
             savePrices: ItemMakerApp.#onSavePrices,
             resetPrices: ItemMakerApp.#onResetPrices
         }
     };
 
     static PARTS = {
+        nav: { template: NAV_TEMPLATE },
         body: { template: TEMPLATE, scrollable: [".azim-form", ".azim-icons", ".azim-prices"] }
     };
 
@@ -329,8 +291,16 @@ export class ItemMakerApp extends SceneSpaceApp {
     busy = "";
     rootsOpen = false;
     propertyQuery = "";
-    /** "form", or "prices" for the price table. */
-    view = "form";
+    /** The open view: "market", "form" (Item Maker), "vehicle" (Vehicle Maker) or "prices". Kept across openings. */
+    static view = "market";
+
+    get view() {
+        return ItemMakerApp.view;
+    }
+
+    set view(value) {
+        ItemMakerApp.view = VIEWS.some(v => v.key === value) ? value : "market";
+    }
     #listings = new Map();
 
     get draft() {
@@ -342,7 +312,18 @@ export class ItemMakerApp extends SceneSpaceApp {
     }
 
     async _prepareContext() {
-        if (this.view === "prices") return this.#pricesContext();
+        return { appId: this.id, views: VIEWS.map(v => ({ ...v, active: v.key === this.view })) };
+    }
+
+    async _preparePartContext(partId, context) {
+        if (partId === "nav") return context;
+        if (this.view === "market") return { ...context, marketView: true, ...marketContext(this) };
+        if (this.view === "vehicle") return { ...context, vehicleView: true, ...(await vehicleContext(this)) };
+        if (this.view === "prices") return { ...context, ...this.#pricesContext() };
+        return { ...context, ...(await this.#formContext()) };
+    }
+
+    async #formContext() {
         const draft = this.draft;
         const definition = MAKER_TYPES[draft.type];
         const roots = iconRoots();
@@ -422,6 +403,8 @@ export class ItemMakerApp extends SceneSpaceApp {
     async _onRender(context, options) {
         await super._onRender(context, options);
         const root = this.element;
+        if (this.view === "market") bindMarket(this, root);
+        if (this.view === "vehicle") bindVehicleMaker(this, root);
         const form = root.querySelector(".azim-form");
         if (!form) return;
         // Typing updates the draft without re-rendering (focus and caret stay).
@@ -642,10 +625,10 @@ export class ItemMakerApp extends SceneSpaceApp {
         }
     }
 
-    /** Switch between the form and the price table. */
-    static #onShowPrices() {
-        this.view = this.view === "prices" ? "form" : "prices";
-        this.render({ parts: ["body"] });
+    /** Switch views (the tabs at the top). */
+    static #onSetView(event, target) {
+        this.view = target.dataset.view;
+        this.render();
     }
 
     static async #onSavePrices() {
@@ -724,6 +707,10 @@ export function initItemMaker() {
         default: {},
         onChange: () => foundry.applications.instances.get(ItemMakerApp.DEFAULT_OPTIONS.id)?.render()
     });
-    Hooks.once("setup", () => foundry.applications.handlebars.loadTemplates([TEMPLATE]));
-    Hooks.once("ready", () => game.socket.on(SOCKET, onSocket));
+    Hooks.once("setup", () => foundry.applications.handlebars.loadTemplates([TEMPLATE, NAV_TEMPLATE, MARKET_TEMPLATE, VEHICLE_TEMPLATE]));
+    initMarket(ItemMakerApp);
+    initVehicleMaker(ItemMakerApp);
+    initGMRelay();
+    registerRelay("itemMakerBrowse", (message, user) => browse(message.path, { forPlayer: !user.isGM }));
+    registerRelay("itemMakerCreate", (message, user) => queueGM(() => createFor(message.draft ?? {}, user)).then(item => ({ uuid: item.uuid })));
 }

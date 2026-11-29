@@ -1,0 +1,157 @@
+<div class="azmk-vehicle">
+    <form class="azvm-form" autocomplete="off">
+        <div class="azim-head">
+            <button type="button" class="azim-icon-preview" data-action="vehicleTogglePicker" data-tooltip="Choose an icon" aria-label="Choose an icon" aria-expanded="{{picker.open}}">
+                <img src="{{img}}" alt="">
+            </button>
+            <div class="azim-name">
+                <label for="azvm-name-{{appId}}">Name</label>
+                <input type="text" id="azvm-name-{{appId}}" name="name" value="{{draft.name}}" maxlength="{{limits.name}}" placeholder="e.g. M35 Mako" required>
+            </div>
+            <label class="azvm-start">Start from
+                <select data-azvm-start aria-label="Start from a world vehicle">
+                    <option value="">A blank vehicle</option>
+                    {{#each startFrom as |v|}}<option value="{{v.id}}" {{#if v.selected}}selected{{/if}}>{{v.name}}</option>{{/each}}
+                </select>
+            </label>
+        </div>
+
+        {{#if picker.open}}
+        <div class="azvm-picker">
+            <div class="azim-picker-head">
+                <span class="azim-label"><i class="fa-solid fa-icons" inert></i> Icons</span>
+                <select data-azvm-root aria-label="Icon folder">
+                    {{#each picker.roots as |folder|}}<option value="{{folder}}" {{#if (eq folder @root.picker.root)}}selected{{/if}}>{{folder}}</option>{{/each}}
+                </select>
+                <button type="button" class="{{#if picker.isDefault}}azvm-on{{/if}}" data-action="vehicleDefaultIcon" data-tooltip="The system's vehicle image"><i class="fa-solid fa-shuttle-space" inert></i> Default</button>
+                <button type="button" data-action="vehicleTogglePicker" data-tooltip="Close the icons" aria-label="Close the icons"><i class="fa-solid fa-xmark" inert></i></button>
+            </div>
+            <div class="azim-crumbs">
+                {{#each picker.crumbs as |c|}}{{#unless @first}}<span class="azim-crumb-sep">/</span>{{/unless}}<button type="button" class="azim-crumb" data-action="vehicleOpenFolder" data-path="{{c.path}}">{{c.name}}</button>{{/each}}
+                <input type="search" data-azvm-icon-filter value="{{picker.filter}}" placeholder="Filter" aria-label="Filter icons">
+            </div>
+            {{#if picker.dirs.length}}
+            <div class="azim-dirs">
+                {{#each picker.dirs as |d|}}<button type="button" data-action="vehicleOpenFolder" data-path="{{d.path}}"><i class="fa-solid fa-folder" inert></i> {{d.name}}</button>{{/each}}
+            </div>
+            {{/if}}
+            <div class="azim-icons azvm-icons">
+                {{#if picker.loading}}<p class="azim-muted"><i class="fa-solid fa-spinner fa-spin" inert></i> Loading…</p>
+                {{else if picker.error}}<p class="azim-muted">{{picker.error}}</p>
+                {{else}}
+                {{#each picker.files as |f|}}<button type="button" class="azim-icon {{#if f.selected}}azim-icon--on{{/if}}" data-action="vehiclePickIcon" data-path="{{f.path}}" data-tooltip="{{f.name}}"><img src="{{f.path}}" alt="" loading="lazy"></button>{{/each}}
+                {{#unless picker.files.length}}<p class="azim-muted">{{#if picker.root}}No images here{{#if picker.dirs.length}}; open a folder above{{/if}}.{{else}}No icon folders; GMs add them in the Item Maker.{{/if}}</p>{{/unless}}
+                {{#if picker.more}}<p class="azim-muted">{{picker.more}} more; use the filter.</p>{{/if}}
+                {{/if}}
+            </div>
+        </div>
+        {{/if}}
+
+        <div class="azim-similar" data-azvm-similar hidden>
+            <span class="azim-label"><i class="fa-solid fa-clone" inert></i> Similar vehicles</span>
+            <ul data-azvm-similar-list></ul>
+        </div>
+
+        <span class="azim-label"><i class="fa-solid fa-gauge-high" inert></i> Stats</span>
+        <div class="azim-grid">
+            <label>Silhouette <input type="number" name="silhouette" min="0" max="10" value="{{draft.silhouette}}"></label>
+            <label>Speed <input type="number" name="speed" min="0" max="6" value="{{draft.speed}}"></label>
+            <label>Handling <input type="number" name="handling" min="-6" max="6" value="{{draft.handling}}"></label>
+            <label>Armour <input type="number" name="armour" min="0" max="20" value="{{draft.armour}}"></label>
+            <label>Hull trauma <input type="number" name="hullTrauma" min="1" max="500" value="{{draft.hullTrauma}}"></label>
+            <label>System strain <input type="number" name="systemStrain" min="1" max="500" value="{{draft.systemStrain}}"></label>
+            <label>Defence fore <input type="number" name="defenceFore" min="0" max="4" value="{{draft.defenceFore}}"></label>
+            <label>Defence aft <input type="number" name="defenceAft" min="0" max="4" value="{{draft.defenceAft}}"></label>
+            {{#if sides}}
+            <label>Defence port <input type="number" name="defencePort" min="0" max="4" value="{{draft.defencePort}}"></label>
+            <label>Defence starboard <input type="number" name="defenceStarboard" min="0" max="4" value="{{draft.defenceStarboard}}"></label>
+            {{else}}
+            <span class="azim-muted azvm-note azim-wide">Port and starboard defence: silhouette 5 and up.</span>
+            {{/if}}
+            <label class="azim-check"><input type="checkbox" name="spaceShip" {{checked draft.spaceShip}}> Space vehicle</label>
+        </div>
+
+        <span class="azim-label"><i class="fa-solid fa-people-group" inert></i> Crew and cargo</span>
+        <div class="azim-grid">
+            <label class="azim-wide" data-tooltip="Written at the top of the description (the system lists crew members, not a text)">Crew <input type="text" name="crew" maxlength="{{limits.crew}}" value="{{draft.crew}}" placeholder="e.g. 1 pilot, 1 gunner"></label>
+            <label>Passengers <input type="number" name="passengers" min="0" value="{{draft.passengers}}"></label>
+            <label>Encumbrance capacity <input type="number" name="encumbrance" min="0" value="{{draft.encumbrance}}"></label>
+            <label>Hard points <input type="number" name="hardpoints" min="0" max="50" value="{{draft.hardpoints}}"></label>
+            <label>Sensor range
+                <select name="sensorRange">{{#each sensorRanges as |r|}}<option value="{{r.value}}" {{#if (eq r.value @root.draft.sensorRange)}}selected{{/if}}>{{r.label}}</option>{{/each}}</select>
+            </label>
+            <label>Consumables <input type="number" name="consumables" min="0" value="{{draft.consumables}}"></label>
+            <label>Lasting <input type="text" name="consumablesDuration" maxlength="{{limits.duration}}" value="{{draft.consumablesDuration}}" placeholder="e.g. months"></label>
+        </div>
+
+        <span class="azim-label"><i class="fa-solid fa-coins" inert></i> Price</span>
+        <div class="azim-grid">
+            <label>Price <input type="number" name="price" min="0" value="{{draft.price}}"></label>
+            <label>Rarity <input type="number" name="rarity" min="0" max="20" value="{{draft.rarity}}"></label>
+            <label class="azim-check"><input type="checkbox" name="restricted" {{checked draft.restricted}}> Restricted</label>
+            <span class="azim-muted azvm-note azim-full" data-azvm-price-hint>{{priceHint}}</span>
+        </div>
+
+        <div class="azvm-weapons">
+            <span class="azim-label"><i class="fa-solid fa-crosshairs" inert></i> Weapons</span>
+            {{#each weapons as |w|}}
+            <div class="azvm-weapon">
+                <div class="azvm-weapon-head">
+                    <label class="azvm-weapon-name">Weapon {{w.number}} <input type="text" data-azvm-weapon="{{w.index}}" data-field="name" maxlength="{{@root.limits.name}}" value="{{w.name}}" placeholder="e.g. Mass accelerator cannon"></label>
+                    <button type="button" data-action="vehicleRemoveWeapon" data-index="{{w.index}}" data-tooltip="Remove the weapon" aria-label="Remove weapon {{w.number}}"><i class="fa-solid fa-trash" inert></i></button>
+                </div>
+                <div class="azvm-arcs" role="group" aria-label="Fire arcs">
+                    <span class="azvm-arcs-label">Fire arcs</span>
+                    {{#each w.arcs as |a|}}<button type="button" class="azvm-arc {{#if a.on}}azvm-on{{/if}}" data-action="vehicleToggleArc" data-index="{{w.index}}" data-arc="{{a.arc}}" aria-pressed="{{a.on}}">{{a.label}}</button>{{/each}}
+                </div>
+                <div class="azim-grid">
+                    <label>Damage <input type="number" data-azvm-weapon="{{w.index}}" data-field="damage" min="0" max="100" value="{{w.damage}}"></label>
+                    <label data-tooltip="0: none">Critical <input type="number" data-azvm-weapon="{{w.index}}" data-field="crit" min="0" max="10" value="{{w.crit}}"></label>
+                    <label>Range
+                        <select data-azvm-weapon="{{w.index}}" data-field="range">{{#each w.ranges as |r|}}<option value="{{r.value}}" {{#if r.selected}}selected{{/if}}>{{r.label}}</option>{{/each}}</select>
+                    </label>
+                    <label class="azim-full">Special <input type="text" data-azvm-weapon="{{w.index}}" data-field="special" maxlength="{{@root.limits.special}}" value="{{w.special}}" placeholder="Anything the stats don't cover"></label>
+                </div>
+                {{#if w.qualities.length}}
+                <ul class="azim-prop-list">
+                    {{#each w.qualities as |q|}}
+                    <li>
+                        <span class="azim-prop-name" data-tooltip="{{q.tooltip}}">{{q.name}}</span>
+                        <label class="azim-prop-rank">Rank <input type="number" min="1" max="99" value="{{q.rank}}" data-azvm-rank="{{w.index}}:{{q.id}}"></label>
+                        <button type="button" data-action="vehicleRemoveQuality" data-index="{{w.index}}" data-id="{{q.id}}" data-tooltip="Remove" aria-label="Remove {{q.name}}"><i class="fa-solid fa-xmark" inert></i></button>
+                    </li>
+                    {{/each}}
+                </ul>
+                {{/if}}
+                <div class="azim-prop-search">
+                    <input type="search" data-azvm-quality-search="{{w.index}}" placeholder="Search qualities to add (e.g. Breach, Linked, Slow-firing)" aria-label="Search qualities for weapon {{w.number}}">
+                    <ul class="azim-prop-results" data-azvm-quality-results="{{w.index}}" hidden></ul>
+                </div>
+            </div>
+            {{/each}}
+            <div class="azvm-weapon-add">
+                {{#if canAddWeapon}}
+                <button type="button" data-action="vehicleAddWeapon"><i class="fa-solid fa-plus" inert></i> Add weapon</button>
+                <select data-azvm-world-weapon aria-label="Add a weapon from the world">
+                    <option value="">Add from world…</option>
+                    {{#if worldWeapons.length}}<optgroup label="Ship weapons">{{#each worldWeapons as |i|}}<option value="{{i.uuid}}">{{i.name}}</option>{{/each}}</optgroup>{{/if}}
+                    {{#if vehicleWeapons.length}}<optgroup label="On vehicles">{{#each vehicleWeapons as |i|}}<option value="{{i.uuid}}">{{i.name}} ({{i.vehicle}})</option>{{/each}}</optgroup>{{/if}}
+                </select>
+                {{else}}
+                <span class="azim-muted">At most {{maxWeapons}} weapons.</span>
+                {{/if}}
+            </div>
+        </div>
+
+        <label class="azim-desc">Description
+            <textarea name="description" rows="6" maxlength="{{limits.description}}" placeholder="What it is, what it does. Plain text; empty lines start a new paragraph.">{{draft.description}}</textarea>
+        </label>
+
+        <div class="azim-actions">
+            <span class="azim-hint"><i class="fa-solid fa-folder" inert></i> Saved to <strong>Vehicle Maker › {{userName}}</strong> in the Actors sidebar.</span>
+            {{#if busy}}<span class="azim-busy"><i class="fa-solid fa-spinner fa-spin" inert></i> {{busy}}</span>{{/if}}
+            <button type="button" data-action="vehicleReset" data-tooltip="Clear the form"><i class="fa-solid fa-eraser" inert></i> Clear</button>
+            <button type="button" class="azim-create" data-action="vehicleCreate" {{disabled busy}}><i class="fa-solid fa-shuttle-space" inert></i> Create vehicle</button>
+        </div>
+    </form>
+</div>

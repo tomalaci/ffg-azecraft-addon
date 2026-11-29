@@ -1,0 +1,5 @@
+<nav class="azmk-nav" role="tablist" aria-label="Market">
+    {{#each views as |v|}}
+    <button type="button" class="azmk-tab {{#if v.active}}azmk-tab--on{{/if}}" data-action="setView" data-view="{{v.key}}" role="tab" aria-selected="{{v.active}}"><i class="{{v.icon}}" inert></i> {{v.label}}</button>
+    {{/each}}
+</nav>

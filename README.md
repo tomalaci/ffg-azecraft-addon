@@ -35,9 +35,10 @@ The module:
   See [docs/quick-effects.md](docs/quick-effects.md).
 - A **toolbar** next to the Scene list: Dashboard on/off, Players, **Share Image** and **Share
   Text** (show an image or text to everyone or chosen people, kept in share archives under the
-  *Shared Content* journal folder; see [docs/sharing.md](docs/sharing.md)), **Item Maker** (everyone makes
-  weapons, armour, gear and attachments with properties and icons, priced from a GM-editable price table; see
-  [docs/item-maker.md](docs/item-maker.md)), **UI Performance** (frame rate,
+  *Shared Content* journal folder; see [docs/sharing.md](docs/sharing.md)), **Market** (everyone browses the world's
+  items and vehicles by price, rarity and type with a rarity guide, see [docs/market.md](docs/market.md); makes
+  weapons, armour, gear and attachments with properties and icons, priced from a GM-editable price table, see
+  [docs/item-maker.md](docs/item-maker.md); and makes vehicles, see [docs/vehicle-maker.md](docs/vehicle-maker.md)), **UI Performance** (frame rate,
   slow code by module, graphs and loaded assets, with reports to the GM) and, for GMs, **XP
   Management** (add, reduce or set player characters' XP with a logged reason, adjust available XP, read their XP logs),
   **Desires** (mark the squad's Desires fulfilled each session, with notes and a history; see
@@ -112,8 +113,8 @@ These templates remain tightly coupled to the upstream Star Wars FFG system part
 : Toolbar, Share Image and Share Text with the share archives, UI Performance window, XP Management, Admin Panel, the scene-space window
   base, and file path forms.
 
-`scripts/item-maker/`, `templates/item-maker/`, `styles/item-maker.css`
-: Item Maker.
+`scripts/item-maker/`, `scripts/market/`, `templates/item-maker/`, `templates/market/`, `styles/item-maker.css`, `styles/market.css`, `styles/vehicle-maker.css`
+: Market window: Browse, Item Maker, Vehicle Maker, price table.
 
 `scripts/desires/`, `templates/desires/`, `styles/desires.css`
 : Desire Tracker.
