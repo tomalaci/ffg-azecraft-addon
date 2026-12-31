@@ -40,6 +40,7 @@ import {
 const MODULE_ID = "ffg-azecraft-addon";
 const FOLDER_FLAG = "vehicleMakerFolder";
 const ACTOR_FLAG = "vehicleMaker";
+/** Ids of folders and single documents (market-browse.js). */
 const HIDDEN_SETTING = "marketHiddenFolders";
 const DEFAULT_ART_SETTING = "defaultActorArt";
 /** Icons shown at once in a folder (the filter narrows the rest). */
@@ -98,6 +99,7 @@ function hiddenFromMe(doc) {
     if (game.user.isGM) return false;
     const stored = game.settings.get(MODULE_ID, HIDDEN_SETTING);
     const hidden = new Set(Array.isArray(stored) ? stored : []);
+    if (hidden.has(doc.id) || hidden.has(doc.parent?.id)) return true;
     for (let f = doc.folder ?? doc.parent?.folder; f; f = f.folder) if (hidden.has(f.id)) return true;
     return false;
 }

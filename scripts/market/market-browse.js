@@ -1,15 +1,18 @@
 /**
  * Market › Browse: every weapon, armour, gear, attachment, vehicle, vehicle weapon and vehicle
  * attachment in the world, with price, rarity and key stats; sortable and filterable, with a rarity
- * guide. GMs can drag rows onto sheets, hide folders from players and export the list as a journal.
+ * guide. Players buy entries for their character (market-shop.js). GMs can drag rows onto sheets, hide
+ * folders and single entries from players, and export the list as a journal.
  *
- * Players see what the GMs have not hidden, including documents they have no permission for (Foundry
- * sends every world document to every client); opening a sheet still needs permission.
+ * Players see what the GMs have not hidden, and can open its sheet, including documents they have no
+ * permission for (Foundry sends every world document to every client).
  */
 
-import { MARKET_TYPES, RARITY_GUIDE, SORT_KEYS, defaultFilters, filterEntries, marketEntry, priceListHtml, qualitiesText, rarityDifficulty, sortEntries } from "./market-core.js";
+import { MARKET_TYPES, RARITY_GUIDE, SORT_KEYS, defaultFilters, filterEntries, marketEntry, priceListHtml, qualitiesText, rarityDifficulty, sortEntries, usesHardpoints } from "./market-core.js";
+import { BOUGHT_FLAG, OPEN_SETTING, initShop, openBuyDialog, shopOpen } from "./market-shop.js";
 
 const MODULE_ID = "ffg-azecraft-addon";
+/** Ids of the folders, and of the single items and vehicles, hidden from players. */
 const HIDDEN_SETTING = "marketHiddenFolders";
 const JOURNAL_FLAG = "marketPriceList";
 
@@ -23,26 +26,34 @@ function folderPath(folder) {
     return names.join(" › ");
 }
 
-function hiddenFolders() {
+function hiddenIds() {
     const stored = game.settings.get(MODULE_ID, HIDDEN_SETTING);
     return new Set(Array.isArray(stored) ? stored : []);
 }
 
-/** Whether a document sits in a hidden folder (or below one). */
+/** Whether a document is hidden itself, or sits in a hidden folder (or below one). */
 function inHidden(doc, hidden) {
+    if (hidden.has(doc.id)) return true;
     for (let f = doc.folder; f; f = f.folder) if (hidden.has(f.id)) return true;
     return false;
 }
 
+/** Whether the Market lists a document at all: a world item or vehicle that nobody has bought. */
+function isMarketDocument(doc) {
+    return MARKET_TYPES[doc.type]?.doc === doc.documentName && !doc.parent && !doc.pack && !doc.getFlag(MODULE_ID, BOUGHT_FLAG);
+}
+
+function isForSale(doc, user) {
+    return isMarketDocument(doc) && (user.isGM || !inHidden(doc, hiddenIds()));
+}
+
 function marketDocuments() {
-    const items = game.items.filter(item => MARKET_TYPES[item.type] && MARKET_TYPES[item.type].doc === "Item");
-    const vehicles = game.actors.filter(actor => actor.type === "vehicle");
-    return [...items, ...vehicles];
+    return [...game.items, ...game.actors].filter(isMarketDocument);
 }
 
 /** The rows this user sees. */
 export function marketEntries() {
-    const hidden = hiddenFolders();
+    const hidden = hiddenIds();
     return marketDocuments()
         .filter(doc => game.user.isGM || !inHidden(doc, hidden))
         .map(doc => ({
@@ -52,9 +63,10 @@ export function marketEntries() {
                 name: doc.name,
                 img: doc.img,
                 system: doc.system,
-                folder: folderPath(doc.folder),
-                canOpen: doc.testUserPermission(game.user, "LIMITED")
+                folder: folderPath(doc.folder)
             }),
+            id: doc.id,
+            hiddenItself: game.user.isGM && hidden.has(doc.id),
             hidden: game.user.isGM && inHidden(doc, hidden),
             documentName: doc.documentName
         }));
@@ -62,7 +74,7 @@ export function marketEntries() {
 
 /** Folders that hold something the Market lists, as {id, path, hidden}, sorted by path. */
 function marketFolders(entriesByFolder) {
-    const hidden = hiddenFolders();
+    const hidden = hiddenIds();
     const seen = new Map();
     for (const doc of marketDocuments()) {
         for (let f = doc.folder; f; f = f.folder) {
@@ -83,6 +95,8 @@ export function marketContext() {
     const types = new Set(state.filters.types);
     return {
         isGM: game.user.isGM,
+        open: shopOpen(),
+        canBuy: shopOpen() || game.user.isGM,
         filters: state.filters,
         sort: state.sort,
         direction: state.direction,
@@ -95,8 +109,10 @@ export function marketContext() {
             { key: null, label: "Stats" },
             { key: "price", label: "Price", numeric: true },
             { key: "rarity", label: "Rarity", numeric: true },
+            { key: "hardpoints", label: "HP", numeric: true, tooltip: "Hard points: room for attachments (attachments: how many they take up)" },
             { key: "encumbrance", label: "Enc", numeric: true, tooltip: "Encumbrance (vehicles: cargo capacity)" },
-            { key: "folder", label: "Folder" }
+            { key: "folder", label: "Folder" },
+            { key: null, label: "" }
         ].map(c => ({ ...c, sorted: c.key === state.sort, desc: c.key === state.sort && state.direction === "desc" })),
         rows: entries.map(entry => {
             const difficulty = rarityDifficulty(entry.rarity);
@@ -104,6 +120,8 @@ export function marketContext() {
                 ...entry,
                 typeLabel: MARKET_TYPES[entry.type].label,
                 typeIcon: MARKET_TYPES[entry.type].icon,
+                hardpointsText: entry.hardpoints === null ? "" : `${usesHardpoints(entry.type) ? "uses " : ""}${entry.hardpoints}`,
+                priced: entry.price > 0,
                 priceText: entry.price.toLocaleString(),
                 rarityTip: `${difficulty.label} to find${difficulty.upgrades ? `, upgraded ${difficulty.upgrades}×` : ""}${entry.restricted ? " · restricted" : ""}`,
                 img: entry.img || "icons/svg/item-bag.svg"
@@ -244,8 +262,24 @@ async function detailsHtml(doc) {
     return parts.join("") || '<p class="azim-muted">No description.</p>';
 }
 
+/**
+ * The document, or for a user who does not own it a read-only copy they may view: everything the
+ * Market lists can be opened, without changing the permissions of the world's documents.
+ */
+function viewable(doc) {
+    if (doc.isOwner) return doc;
+    const { OBSERVER } = CONST.DOCUMENT_OWNERSHIP_LEVELS;
+    const copy = doc.clone({
+        ownership: { default: OBSERVER, [game.user.id]: OBSERVER },
+        flags: { starwarsffg: { config: doc.flags.starwarsffg?.config ?? {} } }
+    }, { keepId: true });
+    // The system's sheets save flags when they open, which fails for anyone but an owner.
+    copy.update = async () => copy;
+    return copy;
+}
+
 export const MARKET_ACTIONS = {
-    /** Show or hide a row's details (everyone; players usually cannot open the sheets). */
+    /** Show or hide a row's details. */
     async marketDetails(event, target) {
         const row = target.closest("tr[data-uuid]");
         if (!row) return;
@@ -259,7 +293,7 @@ export const MARKET_ACTIONS = {
         if (!doc) return;
         const details = document.createElement("tr");
         details.className = "azmk-details";
-        details.innerHTML = `<td colspan="7">${await detailsHtml(doc)}</td>`;
+        details.innerHTML = `<td colspan="9">${await detailsHtml(doc)}</td>`;
         row.after(details);
         row.classList.add("azmk-row--open");
     },
@@ -294,13 +328,20 @@ export const MARKET_ACTIONS = {
     },
     async marketOpen(event, target) {
         const doc = await fromUuid(target.closest("[data-uuid]")?.dataset.uuid);
-        if (!doc) return;
-        if (doc.testUserPermission(game.user, "LIMITED")) doc.sheet?.render(true);
+        if (doc) viewable(doc).sheet?.render(true);
     },
-    async marketHideFolder(event, target) {
+    async marketBuy(event, target) {
+        const doc = await fromUuid(target.closest("[data-uuid]")?.dataset.uuid);
+        if (doc) await openBuyDialog(doc, isForSale);
+    },
+    async marketToggleOpen() {
+        if (game.user.isGM) await game.settings.set(MODULE_ID, OPEN_SETTING, !shopOpen());
+    },
+    /** Hide a folder or a single entry from players, or show it again. */
+    async marketHide(event, target) {
         if (!game.user.isGM) return;
-        const id = target.dataset.folderId;
-        const hidden = hiddenFolders();
+        const id = target.dataset.hideId;
+        const hidden = hiddenIds();
         if (hidden.has(id)) hidden.delete(id);
         else hidden.add(id);
         await game.settings.set(MODULE_ID, HIDDEN_SETTING, [...hidden]);
@@ -320,18 +361,18 @@ export function initMarket(App) {
         if (app?.rendered && app.view === "market") app.render({ parts: ["body"] });
     }, 300);
     game.settings.register(MODULE_ID, HIDDEN_SETTING, {
-        name: "Market: folders hidden from players",
+        name: "Market: folders and entries hidden from players",
         scope: "world",
         config: false,
         type: Array,
         default: [],
         onChange: rerender
     });
-    const relevant = doc => (doc.documentName === "Actor" ? doc.type === "vehicle" : Boolean(MARKET_TYPES[doc.type])) && !doc.parent;
+    initShop({ isForSale, onChange: rerender });
     for (const name of ["Item", "Actor"]) {
         for (const event of ["create", "update", "delete"]) {
             Hooks.on(`${event}${name}`, doc => {
-                if (relevant(doc)) rerender();
+                if (isMarketDocument(doc)) rerender();
             });
         }
     }

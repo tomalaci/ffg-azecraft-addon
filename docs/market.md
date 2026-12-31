@@ -13,8 +13,8 @@ The window remembers the last tab.
 ## Browse
 
 Lists the world's weapons, armour, gear, attachments, vehicles (vehicle Actors), vehicle weapons and
-vehicle attachments: name, type, key stats, price, rarity (R: restricted), encumbrance (a vehicle's
-cargo capacity) and folder. Only what is in the world's sidebar is listed (not compendiums or items
+vehicle attachments: name, type, key stats, price, rarity (R: restricted), hard points (HP), encumbrance
+(a vehicle's cargo capacity) and folder. Only what is in the world's sidebar is listed (not compendiums or items
 on characters); the module itself ships no item list. To fill gaps from the books, GMs run the book
 import macro (kept outside the module).
 
@@ -24,18 +24,23 @@ import macro (kept outside the module).
   otherwise), and a folder (with its subfolders).
 - **Types**: click a type to show only that type, Shift-click to add more, click the only one again to
   show all. Each type shows how many the world has.
+- **HP**: the hard points a weapon, armour or vehicle has for attachments; for attachments, how many
+  they use. Gear has none.
 - **Details**: click a name for its qualities, special rules, description and, for vehicles, defence,
-  crew and weapons. The arrow next to it opens the sheet (only for those who may open it: players
-  usually see the details, not the sheet).
+  crew and weapons.
+- **Open the full sheet**: the arrow button on each row, for everyone. Players without permission for
+  the item or vehicle get a read-only copy; its permissions do not change.
+- **Buy**: see [Buying](#buying).
 - **Rarity guide** (bottom): the difficulty to find an item by rarity, the rarity changes by place,
   and the selling and trading rules, in short.
 - The filters are kept while the window is closed (this computer only).
 
 For GMs:
 
-- **Drag** a row onto a character or vehicle sheet to give it (players can only browse).
+- **Open to players / Closed to players** switches buying on or off for players; they can always look.
+- **Drag** a row onto a character or vehicle sheet to give it, or use **Buy** with *Give it for free*.
 - **Hide from players**: pick a folder in the folder list, then *Shown to players* switches it to
-  *Hidden from players* (and back). Hidden folders and their subfolders are left out of players'
+  *Hidden from players* (and back). The eye button on a row does the same for one entry. Hidden folders and their subfolders are left out of players'
   lists; GMs still see them, dimmed. Players receive every world document from Foundry anyway, so this
   keeps the Market tidy rather than secret.
 - **Export to journal** writes the rows shown (as filtered and sorted) into the journal entry
@@ -44,12 +49,33 @@ For GMs:
 
 The list updates when items, vehicles or folders change.
 
+## Buying
+
+**Buy** on a row opens a dialog: the character who pays, the quantity (gear, weapons and armour) and
+the total. Credits are the character's own, and the price is the listed one (no haggling or rarity
+check). Players buy for characters they own, GMs for any player's character. What happens then:
+
+- **Gear, weapons, armour** go to the character, unequipped. More of the same gear adds to its quantity.
+- **Attachments** are fitted straight onto one of the character's weapons or armour with enough free
+  hard points (the system does not let characters carry loose attachments).
+- **Vehicles** become a new vehicle in the Actors folder *Bought vehicles*, owned by the character's
+  player. The Market does not list bought vehicles.
+- **Vehicle weapons and attachments** go onto a vehicle the character's player owns; attachments need
+  free hard points there.
+
+The GMs and the character's player get a chat message with what was bought and the credits left.
+Entries without a price can't be bought. Restricted ones can; the dialog says to check with the GM.
+**A GM must be online**: the active GM's client carries out each purchase, one at a time, and checks
+the price, credits, hard points and ownership itself.
+
 ## Development
 
 `scripts/market/market-core.js` (types, rows, stats lines, filters, sorting, rarity guide, the journal
 HTML; unit-tested in `tests/market.test.js`), `scripts/market/market-browse.js` (the Browse view:
 rows from the world, details, filtering in place without re-rendering, hidden folders in the world
-setting `marketHiddenFolders`, export; the journal is found by its flag `marketPriceList`),
-`scripts/market/gm-relay.js` (requests players relay to the active GM's client, shared by the makers),
+setting `marketHiddenFolders` (ids of folders and single entries), export; the journal is found by its flag `marketPriceList`),
+`scripts/market/market-shop.js` (buying: dialog and the GM side; world setting `marketOpen`, flags
+`marketBought` on bought vehicles and `marketBoughtFolder` on their folder) with its rules in
+`scripts/market/shop-core.js` (`tests/market-shop.test.js`), `scripts/market/gm-relay.js` (requests players relay to the active GM's client, shared by the makers),
 `templates/market/nav.hbs`, `templates/market/browse.hbs`, `styles/market.css`. The window itself is
 `ItemMakerApp` in `scripts/item-maker/item-maker.js` (id `azecraft-market`).

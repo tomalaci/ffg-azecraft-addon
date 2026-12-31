@@ -194,17 +194,39 @@
     object-fit: contain;
 }
 
-.azmk-name .azmk-open {
-    flex: none;
-    width: 22px;
-    justify-content: center;
-    color: #72d4ff;
-    font-size: 11px;
-    opacity: 0;
+.azmk-row-actions > div {
+    display: flex;
+    justify-content: flex-end;
+    gap: 4px;
 }
 
-.azmk-table tr:hover .azmk-open,
-.azmk-open:focus-visible { opacity: 1; }
+.azmk-row-actions button {
+    flex: none;
+    height: 24px;
+    padding: 0 7px;
+    border: 1px solid rgba(116, 200, 255, 0.3);
+    border-radius: 0;
+    background: rgba(114, 212, 255, 0.05);
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.azmk-row-actions i { margin: 0; color: #72d4ff; }
+.azmk-row-actions .azmk-buy-button i { color: #ff9d42; }
+.azmk-row-actions button:disabled { opacity: 0.4; }
+
+/* Buy dialog */
+.azmk-buy label {
+    display: grid;
+    grid-template-columns: 90px 1fr;
+    align-items: center;
+    gap: 8px;
+}
+
+.azmk-buy label.azmk-buy-free { grid-template-columns: auto 1fr; }
+.azmk-buy select { width: 100%; min-width: 0; }
+.azmk-buy-restricted,
+.azmk-buy-problem { color: #ff9b9b; }
 
 .azmk-row--open { background: rgba(255, 157, 66, 0.08); }
 

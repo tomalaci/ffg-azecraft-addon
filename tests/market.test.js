@@ -59,7 +59,7 @@ test("the journal price list groups by type and links each row", () => {
     const html = priceListHtml(sortEntries([pistol, bike, rifle]), { note: "As of <now>" });
     assert.match(html, /^<p>As of &lt;now&gt;<\/p><h2>Weapons<\/h2>/);
     assert.ok(html.indexOf("<h2>Weapons</h2>") < html.indexOf("<h2>Vehicles</h2>"));
-    assert.match(html, /@UUID\[Item\.c\]\{Rifle\}<\/td><td>2,000<\/td><td>7 \(R\)<\/td>/);
+    assert.match(html, /@UUID\[Item\.c\]\{Rifle\}<\/td><td>2,000<\/td><td>7 \(R\)<\/td><td>0<\/td>/);
 });
 
 test("qualities read as a short list", async () => {
@@ -71,4 +71,19 @@ test("qualities read as a short list", async () => {
         { name: "" }
     ]), "Linked 3, Auto-fire, Pierce 2");
     assert.equal(qualitiesText(undefined), "");
+});
+
+test("hard points: room on weapons, armour and vehicles, use by attachments, none on gear", () => {
+    const hp = (type, system) => marketEntry({ uuid: type, type, name: type, system }).hardpoints;
+    assert.equal(hp("weapon", { hardpoints: { value: 3 } }), 3);
+    assert.equal(hp("itemattachment", { hardpoints: { value: 2 } }), 2);
+    assert.equal(hp("vehicle", { stats: { customizationHardPoints: { value: 4 } } }), 4);
+    assert.equal(hp("gear", {}), null);
+});
+
+test("sorting by hard points keeps entries without them last", () => {
+    const entry = (name, type, value) => marketEntry({ uuid: name, type, name, system: { hardpoints: { value } } });
+    const rows = [entry("Rope", "gear"), entry("Big", "weapon", 4), entry("Small", "weapon", 1)];
+    assert.deepEqual(sortEntries(rows, "hardpoints").map(e => e.name), ["Small", "Big", "Rope"]);
+    assert.deepEqual(sortEntries(rows, "hardpoints", "desc").map(e => e.name), ["Big", "Small", "Rope"]);
 });

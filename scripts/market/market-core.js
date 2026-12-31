@@ -15,7 +15,7 @@ export const MARKET_TYPES = Object.freeze({
 });
 
 /** Columns that sort, and how. */
-export const SORT_KEYS = Object.freeze(["name", "type", "price", "rarity", "encumbrance", "folder"]);
+export const SORT_KEYS = Object.freeze(["name", "type", "price", "rarity", "hardpoints", "encumbrance", "folder"]);
 
 const RARITY_DIFFICULTY = [
     [1, "Simple", 0],
@@ -83,7 +83,6 @@ export function statsSummary(type, system = {}) {
             break;
         case "itemattachment":
             if (system.type && system.type !== "all") parts.push(`for ${system.type}`);
-            add("HP", number(system.hardpoints?.value));
             break;
         case "shipweapon": {
             const arcs = Object.entries(system.firingarc ?? {}).filter(([, on]) => on).map(([arc]) => arc);
@@ -93,9 +92,6 @@ export function statsSummary(type, system = {}) {
             if (arcs.length) parts.push(arcs.join("/"));
             break;
         }
-        case "shipattachment":
-            add("HP", number(system.hardpoints?.value));
-            break;
         case "vehicle": {
             const stats = system.stats ?? {};
             add("Sil", number(stats.silhouette?.value));
@@ -113,10 +109,22 @@ export function statsSummary(type, system = {}) {
 }
 
 /**
- * A Market row from a document's plain data: { uuid, documentName, type, name, img, system, folder,
- * canOpen }. Vehicles keep price and rarity under system.stats.
+ * Hard points, for what has them: the room for attachments on a weapon, armour or vehicle, or what an
+ * attachment takes up. Null for anything else.
  */
-export function marketEntry({ uuid, type, name, img, system = {}, folder = "", canOpen = true }) {
+export function hardpointsOf(type, system = {}) {
+    if (type === "gear") return null;
+    return number(type === "vehicle" ? system.stats?.customizationHardPoints?.value : system.hardpoints?.value);
+}
+
+/** Whether a type takes up hard points rather than offering them. */
+export const usesHardpoints = type => type === "itemattachment" || type === "shipattachment";
+
+/**
+ * A Market row from a document's plain data: { uuid, type, name, img, system, folder }. Vehicles keep
+ * price and rarity under system.stats.
+ */
+export function marketEntry({ uuid, type, name, img, system = {}, folder = "" }) {
     const vehicle = type === "vehicle";
     const price = number(vehicle ? system.stats?.cost?.value : system.price?.value);
     const rarityData = vehicle ? system.stats?.rarity : system.rarity;
@@ -129,10 +137,10 @@ export function marketEntry({ uuid, type, name, img, system = {}, folder = "", c
         price,
         rarity: number(rarityData?.value),
         restricted: Boolean(rarityData?.isrestricted),
+        hardpoints: hardpointsOf(type, system),
         encumbrance,
         folder: String(folder ?? ""),
-        stats: statsSummary(type, system),
-        canOpen
+        stats: statsSummary(type, system)
     };
 }
 
@@ -165,8 +173,12 @@ export function filterEntries(entries, filters = defaultFilters()) {
 
 const TYPE_ORDER = Object.keys(MARKET_TYPES);
 
-/** Sorted copy; ties fall back to the name. */
+/** Sorted copy; ties fall back to the name. Entries without hard points come last either way. */
 export function sortEntries(entries, key = "price", direction = "asc") {
+    if (key === "hardpoints" && entries.some(entry => entry.hardpoints === null)) {
+        const has = entries.filter(entry => entry.hardpoints !== null);
+        return [...sortEntries(has, key, direction), ...sortEntries(entries.filter(entry => entry.hardpoints === null), "name")];
+    }
     const sign = direction === "desc" ? -1 : 1;
     const byName = (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true });
     const compare = {
@@ -174,6 +186,7 @@ export function sortEntries(entries, key = "price", direction = "asc") {
         type: (a, b) => TYPE_ORDER.indexOf(a.type) - TYPE_ORDER.indexOf(b.type),
         price: (a, b) => a.price - b.price,
         rarity: (a, b) => a.rarity - b.rarity,
+        hardpoints: (a, b) => a.hardpoints - b.hardpoints,
         encumbrance: (a, b) => a.encumbrance - b.encumbrance,
         folder: (a, b) => a.folder.localeCompare(b.folder, undefined, { sensitivity: "base" })
     }[key] ?? byName;
@@ -191,8 +204,8 @@ export function priceListHtml(entries, { note = "" } = {}) {
     }
     const sections = TYPE_ORDER.filter(type => groups.has(type)).map(type => {
         const rows = groups.get(type).map(entry => `<tr><td>@UUID[${entry.uuid}]{${escapeHtml(entry.name).replace(/[{}[\]]/g, "")}}</td>`
-            + `<td>${entry.price.toLocaleString("en-US")}</td><td>${entry.rarity}${entry.restricted ? " (R)" : ""}</td><td>${escapeHtml(entry.stats)}</td></tr>`).join("");
-        return `<h2>${MARKET_TYPES[type].plural}</h2><table><thead><tr><th>Name</th><th>Price</th><th>Rarity</th><th>Stats</th></tr></thead><tbody>${rows}</tbody></table>`;
+            + `<td>${entry.price.toLocaleString("en-US")}</td><td>${entry.rarity}${entry.restricted ? " (R)" : ""}</td><td>${entry.hardpoints ?? "–"}</td><td>${escapeHtml(entry.stats)}</td></tr>`).join("");
+        return `<h2>${MARKET_TYPES[type].plural}</h2><table><thead><tr><th>Name</th><th>Price</th><th>Rarity</th><th>HP</th><th>Stats</th></tr></thead><tbody>${rows}</tbody></table>`;
     });
     return `${note ? `<p>${escapeHtml(note)}</p>` : ""}${sections.join("")}`;
 }

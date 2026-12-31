@@ -36,7 +36,7 @@
                 {{/each}}
             </select>
             {{#if (and isGM selectedFolder)}}
-            <button type="button" data-action="marketHideFolder" data-folder-id="{{selectedFolder.id}}" data-tooltip="{{#if selectedFolder.hidden}}Players can't see this folder in the Market: show it{{else}}Hide this folder (and its subfolders) from players in the Market{{/if}}">
+            <button type="button" data-action="marketHide" data-hide-id="{{selectedFolder.id}}" data-tooltip="{{#if selectedFolder.hidden}}Players can't see this folder in the Market: show it{{else}}Hide this folder (and its subfolders) from players in the Market{{/if}}">
                 <i class="fa-solid {{#if selectedFolder.hidden}}fa-eye-slash{{else}}fa-eye{{/if}}" inert></i> {{#if selectedFolder.hidden}}Hidden from players{{else}}Shown to players{{/if}}
             </button>
             {{/if}}
@@ -66,15 +66,22 @@
                             <button type="button" data-action="marketDetails" data-tooltip="Details">
                                 <img src="{{r.img}}" alt="" loading="lazy"> <span>{{r.name}}</span>
                             </button>
-                            {{#if r.canOpen}}<button type="button" class="azmk-open" data-action="marketOpen" data-tooltip="Open the sheet" aria-label="Open the sheet of {{r.name}}"><i class="fa-solid fa-arrow-up-right-from-square" inert></i></button>{{/if}}
                         </div>
                     </td>
                     <td class="azmk-type"><i class="{{r.typeIcon}}" inert></i> {{r.typeLabel}}</td>
                     <td class="azmk-stats">{{r.stats}}</td>
                     <td class="azmk-num">{{r.priceText}}</td>
                     <td class="azmk-num" data-tooltip="{{r.rarityTip}}">{{r.rarity}}{{#if r.restricted}} <span class="azmk-restricted">R</span>{{/if}}</td>
+                    <td class="azmk-num">{{r.hardpointsText}}</td>
                     <td class="azmk-num">{{r.encumbrance}}</td>
                     <td class="azmk-folder-cell azim-muted">{{r.folder}}{{#if r.hidden}} <i class="fa-solid fa-eye-slash" data-tooltip="Hidden from players" inert></i>{{/if}}</td>
+                    <td class="azmk-row-actions">
+                        <div>
+                            {{#if @root.isGM}}<button type="button" data-action="marketHide" data-hide-id="{{r.id}}" aria-pressed="{{r.hiddenItself}}" data-tooltip="{{#if r.hiddenItself}}Hidden from players: show it{{else}}Hide this entry from players{{/if}}" aria-label="Hide {{r.name}} from players"><i class="fa-solid {{#if r.hiddenItself}}fa-eye-slash{{else}}fa-eye{{/if}}" inert></i></button>{{/if}}
+                            <button type="button" data-action="marketOpen" data-tooltip="Open the full sheet" aria-label="Open the sheet of {{r.name}}"><i class="fa-solid fa-arrow-up-right-from-square" inert></i></button>
+                            {{#if (or r.priced @root.isGM)}}<button type="button" class="azmk-buy-button" data-action="marketBuy" {{disabled (not @root.canBuy)}} aria-label="Buy {{r.name}}"><i class="fa-solid fa-cart-shopping" inert></i> Buy</button>{{/if}}
+                        </div>
+                    </td>
                 </tr>
                 {{/each}}
             </tbody>
@@ -83,7 +90,10 @@
     </div>
 
     <div class="azmk-foot">
-        <span class="azim-muted"><span data-azmk-count>{{total}}</span> listed{{#if isGM}} · drag a row onto a sheet to give it{{/if}}</span>
+        <span class="azim-muted"><span data-azmk-count>{{total}}</span> listed{{#if isGM}} · drag a row onto a sheet to give it{{else}}{{#unless open}} · closed for buying{{/unless}}{{/if}}</span>
+        {{#if isGM}}
+        <button type="button" data-action="marketToggleOpen" aria-pressed="{{open}}" data-tooltip="{{#if open}}Players can buy with their character's credits: close the Market{{else}}Players can only look: open the Market{{/if}}"><i class="fa-solid {{#if open}}fa-door-open{{else}}fa-door-closed{{/if}}" inert></i> {{#if open}}Open to players{{else}}Closed to players{{/if}}</button>
+        {{/if}}
         <details class="azmk-guide">
             <summary><i class="fa-solid fa-circle-info" inert></i> Rarity guide</summary>
             <div class="azmk-guide-body">
