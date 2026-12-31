@@ -1,6 +1,6 @@
 /**
- * Buying in the Market: pure rules (unit-tested). What an entry can be bought for, where it goes
- * (the character, an item with free hard points, or a vehicle) and what it costs.
+ * Buying and selling in the Market: pure rules (unit-tested). What an entry can be bought for, where it
+ * goes (the character, an item with free hard points, or a vehicle), what it costs and what a sale brings.
  */
 
 export const MAX_QUANTITY = 99;
@@ -68,4 +68,25 @@ export function purchaseProblem({ price, quantity, credits, open = true, isGM = 
     const total = price * quantity;
     if (credits < total) return `Not enough credits: ${total.toLocaleString("en-US")} needed, ${credits.toLocaleString("en-US")} available.`;
     return "";
+}
+
+/** How many of an item there are to sell: one unless its sheet says otherwise (0: used up). */
+export function ownedQuantity(system) {
+    const raw = system?.quantity?.value;
+    if (raw === undefined || raw === null || raw === "") return 1;
+    return Math.max(0, Math.trunc(Number(raw)) || 0);
+}
+
+/** The share of the price a seller gets, 0 to 1 in whole percents; the full price unless given. */
+export function cleanShare(raw) {
+    const share = Number(raw ?? 1);
+    return Number.isFinite(share) ? Math.round(Math.min(1, Math.max(0, share)) * 100) / 100 : 1;
+}
+
+/**
+ * What a sale brings: `price` for each, plus `extras` (the parts bought for it, which go with the last
+ * one), times the share.
+ */
+export function saleTotal({ price, extras = 0, owned, quantity, share }) {
+    return Math.round((price * quantity + (quantity >= owned ? extras : 0)) * share);
 }

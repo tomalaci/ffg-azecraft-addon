@@ -1,7 +1,8 @@
 /**
  * Market › Browse: every weapon, armour, gear, attachment, vehicle, vehicle weapon and vehicle
  * attachment in the world, with price, rarity and key stats; sortable and filterable, with a rarity
- * guide. Players buy entries for their character (market-shop.js). GMs can drag rows onto sheets, hide
+ * guide. Players buy entries for their character
+ * (market-shop.js) and sell what it owns (market-sell.js). GMs can drag rows onto sheets, hide
  * folders and single entries from players, and export the list as a journal.
  *
  * Players see what the GMs have not hidden, and can open its sheet, including documents they have no
@@ -10,6 +11,7 @@
 
 import { MARKET_TYPES, RARITY_GUIDE, SORT_KEYS, defaultFilters, filterEntries, marketEntry, priceListHtml, qualitiesText, rarityDifficulty, sortEntries, usesHardpoints } from "./market-core.js";
 import { BOUGHT_FLAG, OPEN_SETTING, initShop, openBuyDialog, shopOpen } from "./market-shop.js";
+import { initSelling, openSellDialog } from "./market-sell.js";
 
 const MODULE_ID = "ffg-azecraft-addon";
 /** Ids of the folders, and of the single items and vehicles, hidden from players. */
@@ -334,6 +336,9 @@ export const MARKET_ACTIONS = {
         const doc = await fromUuid(target.closest("[data-uuid]")?.dataset.uuid);
         if (doc) await openBuyDialog(doc, isForSale);
     },
+    marketSell() {
+        return openSellDialog();
+    },
     async marketToggleOpen() {
         if (game.user.isGM) await game.settings.set(MODULE_ID, OPEN_SETTING, !shopOpen());
     },
@@ -369,6 +374,7 @@ export function initMarket(App) {
         onChange: rerender
     });
     initShop({ isForSale, onChange: rerender });
+    initSelling();
     for (const name of ["Item", "Actor"]) {
         for (const event of ["create", "update", "delete"]) {
             Hooks.on(`${event}${name}`, doc => {

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { attachmentTargets, cleanQuantity, creditsOf, deliveryOf, freeVehicleHardpoints, purchaseProblem } from "../scripts/market/shop-core.js";
+import { attachmentTargets, cleanQuantity, cleanShare, creditsOf, deliveryOf, freeVehicleHardpoints, ownedQuantity, purchaseProblem, saleTotal } from "../scripts/market/shop-core.js";
 
 const attachment = (type, hp) => ({ type, hardpoints: { value: hp } });
 
@@ -49,4 +49,28 @@ test("a purchase needs an open Market, a price and the credits", () => {
     assert.match(purchaseProblem({ ...buy, price: 0 }), /no price/);
     assert.equal(purchaseProblem({ ...buy, price: 0, credits: 0, isGM: true, free: true }), "");
     assert.match(purchaseProblem({ ...buy, credits: 0, free: true }), /Not enough/);
+});
+
+test("owned quantity: one unless the item says otherwise", () => {
+    assert.equal(ownedQuantity({}), 1);
+    assert.equal(ownedQuantity({ quantity: { value: "4" } }), 4);
+    assert.equal(ownedQuantity({ quantity: { value: 0 } }), 0);
+    assert.equal(ownedQuantity({ quantity: { value: -2 } }), 0);
+});
+
+test("the share of the price: 0 to 1, full price by default", () => {
+    assert.equal(cleanShare(undefined), 1);
+    assert.equal(cleanShare("0.25"), 0.25);
+    assert.equal(cleanShare(0), 0);
+    assert.equal(cleanShare(5), 1);
+    assert.equal(cleanShare(-1), 0);
+    assert.equal(cleanShare("x"), 1);
+});
+
+test("a sale brings the price times the share; bought parts go with the last one", () => {
+    const sale = { price: 100, extras: 50, owned: 2, quantity: 1, share: 1 };
+    assert.equal(saleTotal(sale), 100);
+    assert.equal(saleTotal({ ...sale, quantity: 2 }), 250);
+    assert.equal(saleTotal({ ...sale, quantity: 2, share: 0.5 }), 125);
+    assert.equal(saleTotal({ ...sale, share: 0 }), 0);
 });

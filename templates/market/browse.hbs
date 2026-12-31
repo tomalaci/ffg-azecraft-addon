@@ -22,6 +22,7 @@
             <input type="checkbox" {{#if filters.unpriced}}checked{{/if}} data-azmk-filter="unpriced"> Unpriced
         </label>
         <button type="button" data-action="marketReset" data-tooltip="Clear the filters"><i class="fa-solid fa-filter-circle-xmark" inert></i></button>
+        <button type="button" class="azmk-sell-button" data-action="marketSell" {{disabled (not canBuy)}} data-tooltip="Sell something a character owns, or undo a purchase"><i class="fa-solid fa-coins" inert></i> Sell…</button>
     </div>
 
     <div class="azmk-types" role="group" aria-label="Types (Shift-click for several)">
@@ -90,9 +91,9 @@
     </div>
 
     <div class="azmk-foot">
-        <span class="azim-muted"><span data-azmk-count>{{total}}</span> listed{{#if isGM}} · drag a row onto a sheet to give it{{else}}{{#unless open}} · closed for buying{{/unless}}{{/if}}</span>
+        <span class="azim-muted"><span data-azmk-count>{{total}}</span> listed{{#if isGM}} · drag a row onto a sheet to give it{{else}}{{#unless open}} · closed for buying and selling{{/unless}}{{/if}}</span>
         {{#if isGM}}
-        <button type="button" data-action="marketToggleOpen" aria-pressed="{{open}}" data-tooltip="{{#if open}}Players can buy with their character's credits: close the Market{{else}}Players can only look: open the Market{{/if}}"><i class="fa-solid {{#if open}}fa-door-open{{else}}fa-door-closed{{/if}}" inert></i> {{#if open}}Open to players{{else}}Closed to players{{/if}}</button>
+        <button type="button" data-action="marketToggleOpen" aria-pressed="{{open}}" data-tooltip="{{#if open}}Players can buy and sell for their character: close the Market{{else}}Players can only look: open the Market{{/if}}"><i class="fa-solid {{#if open}}fa-door-open{{else}}fa-door-closed{{/if}}" inert></i> {{#if open}}Open to players{{else}}Closed to players{{/if}}</button>
         {{/if}}
         <details class="azmk-guide">
             <summary><i class="fa-solid fa-circle-info" inert></i> Rarity guide</summary>

@@ -14,14 +14,18 @@ import { MAX_QUANTITY, allowsQuantity, attachmentTargets, cleanQuantity, credits
 const { DialogV2 } = foundry.applications.api;
 const MODULE_ID = "ffg-azecraft-addon";
 export const OPEN_SETTING = "marketOpen";
-/** On a bought vehicle: { character }. Such vehicles are someone's, so the Market does not list them. */
+/**
+ * On what was bought as something of its own or fitted onto something: { character }. The Market does not
+ * list bought vehicles, and only bought parts and vehicles can be sold (market-sell.js): what came with
+ * an item is in its price already.
+ */
 export const BOUGHT_FLAG = "marketBought";
 const FOLDER_FLAG = "marketBoughtFolder";
 /** The system's item helpers (served by Foundry; not resolvable at lint time). */
 const SYSTEM_ITEM_HELPERS = "/systems/starwarsffg/modules/helpers/item-helpers.js";
 
-const escape = text => foundry.utils.escapeHTML(String(text ?? ""));
-const money = n => n.toLocaleString("en-US");
+export const escape = text => foundry.utils.escapeHTML(String(text ?? ""));
+export const money = n => n.toLocaleString("en-US");
 
 export function shopOpen() {
     return game.settings.get(MODULE_ID, OPEN_SETTING);
@@ -32,24 +36,39 @@ function playersOf(actor) {
     return game.users.filter(user => !user.isGM && (actor.ownership[user.id] ?? 0) >= CONST.DOCUMENT_OWNERSHIP_LEVELS.OWNER);
 }
 
-/** Characters a user can buy for: their own; for a GM, every player's. */
-function buyers(user) {
+/** Characters a user can buy and sell for: their own; for a GM, every player's. */
+export function buyers(user) {
     return game.actors
         .filter(actor => actor.type === "character" && (user.isGM ? playersOf(actor).length > 0 : actor.testUserPermission(user, "OWNER")))
         .sort((a, b) => (b === user.character) - (a === user.character) || a.name.localeCompare(b.name));
 }
 
-const creditsFor = actor => creditsOf(actor._source.system.stats?.credits?.value);
+export const creditsFor = actor => creditsOf(actor._source.system.stats?.credits?.value);
+
+export const payTo = (actor, credits) => actor.update({ "system.stats.credits.value": credits });
+
+/** The vehicles a character's players own. */
+export function vehiclesOf(actor) {
+    const owners = playersOf(actor);
+    return game.actors.filter(vehicle => vehicle.type === "vehicle" && owners.some(user => vehicle.testUserPermission(user, "OWNER")));
+}
+
+/** Tell the GMs and the character's players about a purchase or sale. */
+export function announce(actor, html) {
+    return ChatMessage.implementation.create({
+        speaker: { alias: "Market" },
+        content: `<p>${html}</p>`,
+        whisper: [...new Set([...ChatMessage.getWhisperRecipients("GM"), ...playersOf(actor)].map(u => u.id))]
+    });
+}
 
 /** Where an entry can go for a character, as [{ id, name, free }]; null when there is nothing to choose. */
 function targetsFor(doc, actor) {
     const delivery = deliveryOf(doc.type);
     if (delivery === "item") return attachmentTargets(doc.system, actor.items.contents);
     if (delivery !== "vehicle") return null;
-    const owners = playersOf(actor);
     const needed = doc.type === "shipattachment" ? Number(doc.system.hardpoints?.value) || 0 : 0;
-    return game.actors
-        .filter(vehicle => vehicle.type === "vehicle" && owners.some(user => vehicle.testUserPermission(user, "OWNER")))
+    return vehiclesOf(actor)
         .map(vehicle => ({ id: vehicle.id, name: vehicle.name, free: freeVehicleHardpoints(vehicle._source.system, vehicle.items.contents) }))
         .filter(target => target.free >= needed)
         .sort((a, b) => a.name.localeCompare(b.name));
@@ -66,6 +85,11 @@ function copyOf(doc) {
     // The book import's mark would let its Undo delete the copy.
     if (data.flags?.[MODULE_ID]) delete data.flags[MODULE_ID].bookImport;
     return data;
+}
+
+/** The same, marked as bought by a character. */
+function boughtCopy(doc, actor) {
+    return foundry.utils.mergeObject(copyOf(doc), { flags: { [MODULE_ID]: { [BOUGHT_FLAG]: { character: actor.id } } } });
 }
 
 async function giveItem(doc, actor, quantity) {
@@ -88,7 +112,7 @@ async function giveItem(doc, actor, quantity) {
 /** Fit an attachment onto an item, as the system's item sheet does for one dropped there. */
 async function fitAttachment(doc, item) {
     const { default: ItemHelpers } = await import(SYSTEM_ITEM_HELPERS);
-    let attachment = { ...copyOf(doc), _id: foundry.utils.randomID() };
+    let attachment = { ...boughtCopy(doc, item.actor), _id: foundry.utils.randomID() };
     for (const modifier of attachment.system.itemmodifier ?? []) modifier.system.active = true;
     attachment = await ItemHelpers.uniqueAttrs(attachment, item);
     await item.update({ system: { itemattachment: [...(item.toObject().system.itemattachment ?? []), attachment] } });
@@ -101,11 +125,10 @@ async function giveVehicle(doc, actor) {
     const folder = game.folders.find(flagged)
         ?? await Folder.implementation.create({ name: "Bought vehicles", type: "Actor", sorting: "a", flags: { [MODULE_ID]: { [FOLDER_FLAG]: true } } });
     const { OBSERVER, OWNER } = CONST.DOCUMENT_OWNERSHIP_LEVELS;
-    const data = copyOf(doc);
+    const data = boughtCopy(doc, actor);
     data.folder = folder.id;
     data.ownership = { default: OBSERVER, ...Object.fromEntries(playersOf(actor).map(user => [user.id, OWNER])) };
     data.prototypeToken = { ...data.prototypeToken, actorLink: true };
-    data.flags = foundry.utils.mergeObject(data.flags ?? {}, { [MODULE_ID]: { [BOUGHT_FLAG]: { character: actor.id } } });
     return Actor.implementation.create(data);
 }
 
@@ -129,26 +152,21 @@ async function purchase({ uuid, actorId, quantity: rawQuantity, targetId, free: 
 
     // Paid first and refunded if the delivery fails, so an error never leaves a free item behind.
     const cost = free ? 0 : price * quantity;
-    const pay = value => actor.update({ "system.stats.credits.value": value });
-    if (cost) await pay(credits - cost);
+    if (cost) await payTo(actor, credits - cost);
     let vehicle = null;
     try {
         if (delivery === "item") await fitAttachment(doc, actor.items.get(target.id));
-        else if (delivery === "vehicle") await game.actors.get(target.id).createEmbeddedDocuments("Item", [copyOf(doc)]);
+        else if (delivery === "vehicle") await game.actors.get(target.id).createEmbeddedDocuments("Item", [boughtCopy(doc, actor)]);
         else if (delivery === "actor") vehicle = await giveVehicle(doc, actor);
         else await giveItem(doc, actor, quantity);
     } catch (error) {
-        if (cost) await pay(creditsFor(actor) + cost);
+        if (cost) await payTo(actor, creditsFor(actor) + cost);
         throw error;
     }
 
     const what = `${quantity > 1 ? `${quantity} × ` : ""}${doc.name}${target ? ` (on ${target.name})` : ""}`;
     const paid = free ? "for free" : `for ${money(cost)} credits, ${money(credits - cost)} left`;
-    await ChatMessage.implementation.create({
-        speaker: { alias: "Market" },
-        content: `<p><strong>${escape(actor.name)}</strong> got <strong>${escape(what)}</strong> ${paid}.</p>`,
-        whisper: [...new Set([...ChatMessage.getWhisperRecipients("GM"), ...playersOf(actor)].map(u => u.id))]
-    });
+    await announce(actor, `<strong>${escape(actor.name)}</strong> got <strong>${escape(what)}</strong> ${paid}.`);
     return { text: `${actor.name} got ${what} ${paid}.`, vehicle: vehicle?.uuid ?? null };
 }
 
@@ -234,7 +252,7 @@ export async function openBuyDialog(doc, isForSale) {
 /** `isForSale(doc, user)`: whether the Market lists a document for a user. */
 export function initShop({ isForSale, onChange }) {
     game.settings.register(MODULE_ID, OPEN_SETTING, {
-        name: "Market: players can buy",
+        name: "Market: players can buy and sell",
         scope: "world",
         config: false,
         type: Boolean,

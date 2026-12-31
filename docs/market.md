@@ -30,14 +30,14 @@ import macro (kept outside the module).
   crew and weapons.
 - **Open the full sheet**: the arrow button on each row, for everyone. Players without permission for
   the item or vehicle get a read-only copy; its permissions do not change.
-- **Buy**: see [Buying](#buying).
+- **Buy** and **Sell…**: see [Buying](#buying) and [Selling](#selling).
 - **Rarity guide** (bottom): the difficulty to find an item by rarity, the rarity changes by place,
   and the selling and trading rules, in short.
 - The filters are kept while the window is closed (this computer only).
 
 For GMs:
 
-- **Open to players / Closed to players** switches buying on or off for players; they can always look.
+- **Open to players / Closed to players** switches buying and selling on or off for players; they can always look.
 - **Drag** a row onto a character or vehicle sheet to give it, or use **Buy** with *Give it for free*.
 - **Hide from players**: pick a folder in the folder list, then *Shown to players* switches it to
   *Hidden from players* (and back). The eye button on a row does the same for one entry. Hidden folders and their subfolders are left out of players'
@@ -68,6 +68,24 @@ Entries without a price can't be bought. Restricted ones can; the dialog says to
 **A GM must be online**: the active GM's client carries out each purchase, one at a time, and checks
 the price, credits, hard points and ownership itself.
 
+## Selling
+
+**Sell…** (top right) opens a dialog: the character, the item, the quantity and a slider for the share of
+the price the character gets, from 0% to 100%. It starts at 100%, which undoes a purchase; by the rules
+a sale brings 25%, 50% or 75%, depending on the check. The price is the one on the item's sheet; what
+has no price can't be sold. A character can sell:
+
+- **Weapons, armour and gear** it carries, however it got them. An item's last one is sold with the
+  attachments bought for it, and their prices count too.
+- **Attachments** bought in the Market: they come off the item with their effects.
+- **Vehicles** bought in the Market, with the parts bought for them. The vehicle's Actor and its tokens
+  are deleted. Vehicles the GMs handed out can't be sold here.
+- **Vehicle weapons and attachments** bought in the Market. Those a vehicle came with are part of its
+  price.
+
+There is no GM approval: the GMs and the character's player get a chat message with the item, the credits
+and the share. As with buying, a GM must be online, and closing the Market stops it for players.
+
 ## Development
 
 `scripts/market/market-core.js` (types, rows, stats lines, filters, sorting, rarity guide, the journal
@@ -75,7 +93,7 @@ HTML; unit-tested in `tests/market.test.js`), `scripts/market/market-browse.js` 
 rows from the world, details, filtering in place without re-rendering, hidden folders in the world
 setting `marketHiddenFolders` (ids of folders and single entries), export; the journal is found by its flag `marketPriceList`),
 `scripts/market/market-shop.js` (buying: dialog and the GM side; world setting `marketOpen`, flags
-`marketBought` on bought vehicles and `marketBoughtFolder` on their folder) with its rules in
+`marketBought` on bought vehicles, vehicle parts and fitted attachments, and `marketBoughtFolder` on the vehicles' folder), `scripts/market/market-sell.js` (selling), with their rules in
 `scripts/market/shop-core.js` (`tests/market-shop.test.js`), `scripts/market/gm-relay.js` (requests players relay to the active GM's client, shared by the makers),
 `templates/market/nav.hbs`, `templates/market/browse.hbs`, `styles/market.css`. The window itself is
 `ItemMakerApp` in `scripts/item-maker/item-maker.js` (id `azecraft-market`).

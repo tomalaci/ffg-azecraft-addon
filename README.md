@@ -36,7 +36,7 @@ The module:
 - A **toolbar** next to the Scene list: Dashboard on/off, Players, **Share Image** and **Share
   Text** (show an image or text to everyone or chosen people, kept in share archives under the
   *Shared Content* journal folder; see [docs/sharing.md](docs/sharing.md)), **Market** (everyone browses the world's
-  items and vehicles by price, rarity and type with a rarity guide, and buys them with a character's credits, see [docs/market.md](docs/market.md); makes
+  items and vehicles by price, rarity and type with a rarity guide, buys them with a character's credits and sells what the character owns, see [docs/market.md](docs/market.md); makes
   weapons, armour, gear and attachments with properties and icons, priced from a GM-editable price table, see
   [docs/item-maker.md](docs/item-maker.md); and makes vehicles, see [docs/vehicle-maker.md](docs/vehicle-maker.md)), **UI Performance** (frame rate,
   slow code by module, graphs and loaded assets, with reports to the GM) and, for GMs, **XP
