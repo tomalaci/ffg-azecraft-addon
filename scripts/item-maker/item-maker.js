@@ -15,6 +15,7 @@
 
 import { SceneSpaceApp } from "../ui/scene-space.js";
 import { ask, initGMRelay, queueGM, registerRelay, runsLocally } from "../market/gm-relay.js";
+import { completeItemData } from "../market/item-data.js";
 import { MARKET_ACTIONS, bindMarket, initMarket, marketContext } from "../market/market-browse.js";
 import { VEHICLE_ACTIONS, bindVehicleMaker, initVehicleMaker, vehicleContext } from "../market/vehicle-maker.js";
 import { CRAFT_SKILLS, PRICE_SECTIONS, craftingHtml, craftingPlan, designWarnings, duration, normalizeTable, priceBreakdown, priceHtml, propertyFallback, propertyKey, warningsHtml } from "./item-prices.js";
@@ -212,7 +213,7 @@ async function createFor(rawDraft, user) {
             warnings
         } } }
     });
-    const item = await Item.implementation.create(data);
+    const item = await Item.implementation.create(completeItemData(data));
     await copyPropertyEffects(item, draft, properties);
     return item;
 }

@@ -23,6 +23,11 @@ test("stats lines: melee damage adds to Brawn, no crit shows a dash", () => {
     assert.equal(statsSummary("shipweapon", { damage: { value: 3 }, crit: { value: 4 }, range: { value: "Close" }, firingarc: { fore: true, aft: false } }), "Dam 3 · Crit 4 · Range Close · fore");
 });
 
+test("stats lines end with a weapon's qualities and the item's note", () => {
+    const system = { skill: { value: "Ranged" }, damage: { value: 7 }, crit: { value: 2 }, range: { value: "Medium" }, itemmodifier: [{ name: "Pierce (passive)", system: { rank: 1 } }] };
+    assert.equal(marketEntry({ type: "weapon", name: "Gun", system, note: "charges" }).stats, "Ranged · Dam 7 · Crit 2 · Range Medium · Pierce 1 · charges");
+});
+
 test("unpriced rows are hidden unless asked for", () => {
     assert.deepEqual(filterEntries(all).map(e => e.name), ["Pistol", "Knife", "Rifle", "Skybike"]);
     assert.equal(filterEntries(all, { ...defaultFilters(), unpriced: true }).length, 5);
@@ -44,7 +49,7 @@ test("filters: type, rarity and price ranges, restricted, folder, words", () => 
 test("sorting, with names breaking ties", () => {
     assert.deepEqual(sortEntries(all).map(e => e.name), ["Rope", "Knife", "Pistol", "Rifle", "Skybike"]);
     assert.deepEqual(sortEntries(all, "price", "desc").map(e => e.name), ["Skybike", "Rifle", "Pistol", "Knife", "Rope"]);
-    assert.deepEqual(sortEntries(all, "type").map(e => e.name), ["Knife", "Pistol", "Rifle", "Rope", "Skybike"]);
+    assert.deepEqual(sortEntries(all, "type").map(e => e.name), ["Pistol", "Rifle", "Knife", "Rope", "Skybike"]);
     assert.deepEqual(sortEntries(all, "rarity", "desc").map(e => e.name).slice(0, 2), ["Rifle", "Skybike"]);
 });
 

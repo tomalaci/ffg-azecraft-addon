@@ -8,6 +8,7 @@
  */
 
 import { ask, queueGM, registerRelay, runsLocally } from "./gm-relay.js";
+import { completeItemData } from "./item-data.js";
 import { MARKET_TYPES, marketEntry } from "./market-core.js";
 import { MAX_QUANTITY, allowsQuantity, attachmentTargets, cleanQuantity, creditsOf, deliveryOf, freeVehicleHardpoints, purchaseProblem } from "./shop-core.js";
 
@@ -99,12 +100,12 @@ async function giveItem(doc, actor, quantity) {
         await carried.update({ "system.quantity.value": (Number(carried.system.quantity?.value) || 0) + quantity });
         return;
     }
-    const data = copyOf(doc);
+    const data = completeItemData(copyOf(doc));
     data.system.quantity = { ...data.system.quantity, value: quantity };
-    // As the system does for an item dropped on a character: its bonuses start when it is equipped.
+    // Not equipped yet, so its bonuses are off; the system turns them on when it is.
     if (["weapon", "armour"].includes(doc.type)) {
         if (data.system.equippable) data.system.equippable.equipped = false;
-        for (const effect of data.effects ?? []) if (effect.name !== "(inherent)") effect.disabled = true;
+        for (const effect of data.effects) effect.disabled = true;
     }
     await actor.createEmbeddedDocuments("Item", [data]);
 }

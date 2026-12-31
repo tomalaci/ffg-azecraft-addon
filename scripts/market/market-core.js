@@ -3,6 +3,8 @@
  * with their price and rarity; nothing here comes from the books.
  */
 
+import { categoryInfo, categoryOf, categoryOrder } from "./market-categories.js";
+
 /** What the Market lists, in the order of the type filter. `doc` is the Foundry document class name. */
 export const MARKET_TYPES = Object.freeze({
     weapon: { label: "Weapon", plural: "Weapons", icon: "fa-solid fa-gun", doc: "Item" },
@@ -75,6 +77,7 @@ export function statsSummary(type, system = {}) {
             add("Dam", MELEE.test(system.skill?.value ?? "") ? `+${damage}` : damage);
             add("Crit", number(system.crit?.value) || "–");
             add("Range", system.range?.value);
+            parts.push(qualitiesText(system.itemmodifier));
             break;
         }
         case "armour":
@@ -90,6 +93,7 @@ export function statsSummary(type, system = {}) {
             add("Crit", number(system.crit?.value) || "–");
             add("Range", system.range?.value);
             if (arcs.length) parts.push(arcs.join("/"));
+            parts.push(qualitiesText(system.itemmodifier));
             break;
         }
         case "vehicle": {
@@ -121,10 +125,10 @@ export function hardpointsOf(type, system = {}) {
 export const usesHardpoints = type => type === "itemattachment" || type === "shipattachment";
 
 /**
- * A Market row from a document's plain data: { uuid, type, name, img, system, folder }. Vehicles keep
- * price and rarity under system.stats.
+ * A Market row from a document's plain data: { uuid, type, name, img, system, folder, category, note },
+ * where `category` is the GM's choice, if any, and `note` a few words on what the stats don't show. Vehicles keep price and rarity under system.stats.
  */
-export function marketEntry({ uuid, type, name, img, system = {}, folder = "" }) {
+export function marketEntry({ uuid, type, name, img, system = {}, folder = "", category = "", note = "" }) {
     const vehicle = type === "vehicle";
     const price = number(vehicle ? system.stats?.cost?.value : system.price?.value);
     const rarityData = vehicle ? system.stats?.rarity : system.rarity;
@@ -132,6 +136,7 @@ export function marketEntry({ uuid, type, name, img, system = {}, folder = "" })
     return {
         uuid,
         type,
+        category: categoryOf({ type, name, folder, system, chosen: category }),
         name: String(name ?? ""),
         img: img ?? "",
         price,
@@ -140,22 +145,25 @@ export function marketEntry({ uuid, type, name, img, system = {}, folder = "" })
         hardpoints: hardpointsOf(type, system),
         encumbrance,
         folder: String(folder ?? ""),
-        stats: statsSummary(type, system)
+        stats: [statsSummary(type, system), note].filter(Boolean).join(" · ")
     };
 }
 
 /** Default filters: everything priced, cheapest first. */
 export function defaultFilters() {
-    return { query: "", types: [], rarityMin: null, rarityMax: null, priceMin: null, priceMax: null, restricted: "any", unpriced: false, folder: "" };
+    return { query: "", types: [], categories: [], rarityMin: null, rarityMax: null, priceMin: null, priceMax: null, restricted: "any", unpriced: false, folder: "" };
 }
 
 const blank = value => value === null || value === undefined || value === "" || Number.isNaN(Number(value));
 
-/** Rows that pass the filters. The query matches any word in the name, stats or folder. */
+/** Rows that pass the filters. Categories ("type:key") narrow only the types they belong to. The query matches any word in the name, stats, folder or category. */
 export function filterEntries(entries, filters = defaultFilters()) {
     const words = String(filters.query ?? "").toLowerCase().split(/\s+/).filter(Boolean);
     const types = new Set(filters.types ?? []);
+    const categories = new Set(filters.categories ?? []);
+    const narrowed = new Set([...categories].map(id => id.split(":")[0]));
     return entries.filter(entry => {
+        if (narrowed.has(entry.type) && !categories.has(`${entry.type}:${entry.category}`)) return false;
         if (types.size && !types.has(entry.type)) return false;
         if (!filters.unpriced && entry.price <= 0) return false;
         if (!blank(filters.rarityMin) && entry.rarity < Number(filters.rarityMin)) return false;
@@ -166,7 +174,7 @@ export function filterEntries(entries, filters = defaultFilters()) {
         if (filters.restricted === "hide" && entry.restricted) return false;
         if (filters.folder && entry.folder !== filters.folder && !entry.folder.startsWith(`${filters.folder} › `)) return false;
         if (!words.length) return true;
-        const text = `${entry.name} ${entry.stats} ${entry.folder} ${MARKET_TYPES[entry.type]?.label ?? ""}`.toLowerCase();
+        const text = `${entry.name} ${entry.stats} ${entry.folder} ${MARKET_TYPES[entry.type]?.label ?? ""} ${categoryInfo(entry.type, entry.category)?.plural ?? ""}`.toLowerCase();
         return words.every(word => text.includes(word));
     });
 }
@@ -183,7 +191,7 @@ export function sortEntries(entries, key = "price", direction = "asc") {
     const byName = (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true });
     const compare = {
         name: byName,
-        type: (a, b) => TYPE_ORDER.indexOf(a.type) - TYPE_ORDER.indexOf(b.type),
+        type: (a, b) => TYPE_ORDER.indexOf(a.type) - TYPE_ORDER.indexOf(b.type) || categoryOrder(a.type, a.category) - categoryOrder(b.type, b.category),
         price: (a, b) => a.price - b.price,
         rarity: (a, b) => a.rarity - b.rarity,
         hardpoints: (a, b) => a.hardpoints - b.hardpoints,

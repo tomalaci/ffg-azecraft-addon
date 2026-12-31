@@ -9,6 +9,7 @@
  * permission for (Foundry sends every world document to every client).
  */
 
+import { MARKET_CATEGORIES, categoryInfo } from "./market-categories.js";
 import { MARKET_TYPES, RARITY_GUIDE, SORT_KEYS, defaultFilters, filterEntries, marketEntry, priceListHtml, qualitiesText, rarityDifficulty, sortEntries, usesHardpoints } from "./market-core.js";
 import { BOUGHT_FLAG, OPEN_SETTING, initShop, openBuyDialog, shopOpen } from "./market-shop.js";
 import { initSelling, openSellDialog } from "./market-sell.js";
@@ -16,6 +17,10 @@ import { initSelling, openSellDialog } from "./market-sell.js";
 const MODULE_ID = "ffg-azecraft-addon";
 /** Ids of the folders, and of the single items and vehicles, hidden from players. */
 const HIDDEN_SETTING = "marketHiddenFolders";
+/** On an item: the sub-category a GM chose for it. */
+const CATEGORY_FLAG = "marketCategory";
+/** On an item: a few words for its stats column, such as an armour's special rule. */
+const NOTE_FLAG = "marketNote";
 const JOURNAL_FLAG = "marketPriceList";
 
 /** Filters and sort order, kept while the window is closed (this client only). */
@@ -65,7 +70,9 @@ export function marketEntries() {
                 name: doc.name,
                 img: doc.img,
                 system: doc.system,
-                folder: folderPath(doc.folder)
+                folder: folderPath(doc.folder),
+                category: doc.getFlag(MODULE_ID, CATEGORY_FLAG),
+                note: doc.getFlag(MODULE_ID, NOTE_FLAG)
             }),
             id: doc.id,
             hiddenItself: game.user.isGM && hidden.has(doc.id),
@@ -103,6 +110,12 @@ export function marketContext() {
         sort: state.sort,
         direction: state.direction,
         types: Object.entries(MARKET_TYPES).map(([key, t]) => ({ key, ...t, active: types.has(key), count: entries.filter(e => e.type === key).length })),
+        // All types' categories; apply() shows those of the selected types.
+        categories: Object.entries(MARKET_CATEGORIES).flatMap(([type, list]) => list.map(category => ({
+            id: `${type}:${category.key}`,
+            plural: category.plural,
+            count: entries.filter(e => e.type === type && e.category === category.key).length
+        }))).filter(category => category.count),
         folders: folders.map(f => ({ ...f, selected: f.path === state.filters.folder })),
         selectedFolder: selected ?? null,
         columns: [
@@ -121,6 +134,7 @@ export function marketContext() {
             return {
                 ...entry,
                 typeLabel: MARKET_TYPES[entry.type].label,
+                categoryLabel: categoryInfo(entry.type, entry.category)?.label,
                 typeIcon: MARKET_TYPES[entry.type].icon,
                 hardpointsText: entry.hardpoints === null ? "" : `${usesHardpoints(entry.type) ? "uses " : ""}${entry.hardpoints}`,
                 priced: entry.price > 0,
@@ -137,6 +151,12 @@ export function marketContext() {
 /* -------------------------------------------- */
 /*  Filtering in place (no re-render)           */
 /* -------------------------------------------- */
+
+/** A click on a filter chip: only that value (again: none); with Shift or Ctrl, added or taken out. */
+function toggled(values, value, event) {
+    if (event.shiftKey || event.ctrlKey || event.metaKey) return values.includes(value) ? values.filter(v => v !== value) : [...values, value];
+    return values.length === 1 && values[0] === value ? [] : [value];
+}
 
 /** Show the rows that pass the filters, in the sort order, and update the count. */
 function apply(app, root) {
@@ -166,11 +186,17 @@ function apply(app, root) {
         th.classList.toggle("azmk-desc", on && state.direction === "desc");
         th.setAttribute("aria-sort", on ? (state.direction === "desc" ? "descending" : "ascending") : "none");
     }
-    for (const chip of root.querySelectorAll("[data-azmk-type]")) {
-        const on = state.filters.types.includes(chip.dataset.azmkType);
+    const press = (chip, on) => {
         chip.classList.toggle("azmk-chip--on", on);
         chip.setAttribute("aria-pressed", String(on));
+    };
+    for (const chip of root.querySelectorAll("[data-azmk-type]")) press(chip, state.filters.types.includes(chip.dataset.azmkType));
+    const bar = root.querySelector("[data-azmk-categories]");
+    for (const chip of bar?.querySelectorAll("[data-azmk-category]") ?? []) {
+        chip.hidden = !state.filters.types.includes(chip.dataset.azmkCategory.split(":")[0]);
+        press(chip, state.filters.categories.includes(chip.dataset.azmkCategory));
     }
+    if (bar) bar.hidden = !bar.querySelector("[data-azmk-category]:not([hidden])");
 }
 
 export function bindMarket(app, root) {
@@ -264,6 +290,21 @@ async function detailsHtml(doc) {
     return parts.join("") || '<p class="azim-muted">No description.</p>';
 }
 
+/** For GMs: a list to put an item in another sub-category than the one worked out for it. */
+function categoryPicker(doc) {
+    const categories = MARKET_CATEGORIES[doc.type];
+    if (!game.user.isGM || !categories) return "";
+    const chosen = doc.getFlag(MODULE_ID, CATEGORY_FLAG) ?? "";
+    const options = [{ key: "", plural: "Automatic" }, ...categories]
+        .map(c => `<option value="${c.key}" ${c.key === chosen ? "selected" : ""}>${c.plural}</option>`).join("");
+    return `<label class="azmk-set-category">Category <select data-azmk-set-category>${options}</select></label>`;
+}
+
+/** (A nested update: the system's items drop dotted flag keys.) */
+function setCategory(doc, key) {
+    return doc.update({ flags: { [MODULE_ID]: key ? { [CATEGORY_FLAG]: key } : { [`-=${CATEGORY_FLAG}`]: null } } });
+}
+
 /**
  * The document, or for a user who does not own it a read-only copy they may view: everything the
  * Market lists can be opened, without changing the permissions of the world's documents.
@@ -295,7 +336,8 @@ export const MARKET_ACTIONS = {
         if (!doc) return;
         const details = document.createElement("tr");
         details.className = "azmk-details";
-        details.innerHTML = `<td colspan="9">${await detailsHtml(doc)}</td>`;
+        details.innerHTML = `<td colspan="9">${await detailsHtml(doc)}${categoryPicker(doc)}</td>`;
+        details.querySelector("[data-azmk-set-category]")?.addEventListener("change", event => setCategory(doc, event.target.value));
         row.after(details);
         row.classList.add("azmk-row--open");
     },
@@ -310,18 +352,13 @@ export const MARKET_ACTIONS = {
         apply(this, this.element);
     },
     marketType(event, target) {
-        const type = target.dataset.azmkType;
-        const types = new Set(state.filters.types);
-        // Shift or Ctrl adds to the selection; a plain click shows only that type (again: all types).
-        if (event.shiftKey || event.ctrlKey || event.metaKey) {
-            if (types.has(type)) types.delete(type);
-            else types.add(type);
-        } else if (types.size === 1 && types.has(type)) types.clear();
-        else {
-            types.clear();
-            types.add(type);
-        }
-        state.filters = { ...state.filters, types: [...types] };
+        const types = toggled(state.filters.types, target.dataset.azmkType, event);
+        const categories = state.filters.categories.filter(id => types.includes(id.split(":")[0]));
+        state.filters = { ...state.filters, types, categories };
+        apply(this, this.element);
+    },
+    marketCategory(event, target) {
+        state.filters = { ...state.filters, categories: toggled(state.filters.categories, target.dataset.azmkCategory, event) };
         apply(this, this.element);
     },
     marketReset() {

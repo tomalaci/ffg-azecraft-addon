@@ -101,6 +101,14 @@
 
 .azmk-chip--on i { color: #ff9d42; }
 
+.azmk-categories[hidden],
+.azmk-chip[hidden] { display: none; }
+.azmk-categories { margin-top: -2px; }
+.azmk-categories .azmk-chip { height: 24px; }
+.azmk-type > .azim-muted { display: block; font-size: 11px; }
+.azmk-set-category { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.azmk-set-category select { width: auto; }
+
 .azmk-folder {
     display: flex;
     flex: 1 1 260px;

@@ -14,7 +14,8 @@ The window remembers the last tab.
 
 Lists the world's weapons, armour, gear, attachments, vehicles (vehicle Actors), vehicle weapons and
 vehicle attachments: name, type, key stats, price, rarity (R: restricted), hard points (HP), encumbrance
-(a vehicle's cargo capacity) and folder. Only what is in the world's sidebar is listed (not compendiums or items
+(a vehicle's cargo capacity) and folder. The stats end with a weapon's qualities and, for items with the
+flag `marketNote`, a few words on their special rule. Only what is in the world's sidebar is listed (not compendiums or items
 on characters); the module itself ships no item list. To fill gaps from the books, GMs run the book
 import macro (kept outside the module).
 
@@ -22,6 +23,10 @@ import macro (kept outside the module).
 - **Filter**: search words (matched against names, stats and folders), rarity from–to, price
   from–to, restricted (also, none or only), *Unpriced* (entries without a price are hidden
   otherwise), and a folder (with its subfolders).
+- **Sub-categories**: with Weapons, Armour or Attachments chosen, a second row of buttons narrows it
+  down (pistols, shotguns, sniper rifles, ...; light, medium and heavy armour, helmets, clothing). The
+  category is worked out from the item's name, folder and stats; GMs can change it under the item's
+  details (click its name, then *Category*). Sorting by *Type* also groups them.
 - **Types**: click a type to show only that type, Shift-click to add more, click the only one again to
   show all. Each type shows how many the world has.
 - **HP**: the hard points a weapon, armour or vehicle has for attachments; for attachments, how many
@@ -88,7 +93,9 @@ and the share. As with buying, a GM must be online, and closing the Market stops
 
 ## Development
 
-`scripts/market/market-core.js` (types, rows, stats lines, filters, sorting, rarity guide, the journal
+`scripts/market/market-categories.js` (sub-categories; flag `marketCategory` for a GM's choice;
+`tests/market-categories.test.js`), `scripts/market/item-data.js` (the inherent effect and encumbrance the system
+stores only when an item's sheet is saved; for bought and made items), `scripts/market/market-core.js` (types, rows, stats lines, filters, sorting, rarity guide, the journal
 HTML; unit-tested in `tests/market.test.js`), `scripts/market/market-browse.js` (the Browse view:
 rows from the world, details, filtering in place without re-rendering, hidden folders in the world
 setting `marketHiddenFolders` (ids of folders and single entries), export; the journal is found by its flag `marketPriceList`),

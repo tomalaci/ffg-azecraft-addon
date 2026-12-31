@@ -44,6 +44,12 @@
         </span>
     </div>
 
+    <div class="azmk-types azmk-categories" role="group" aria-label="Categories (Shift-click for several)" data-azmk-categories hidden>
+        {{#each categories as |c|}}
+        <button type="button" class="azmk-chip" data-action="marketCategory" data-azmk-category="{{c.id}}" aria-pressed="false">{{c.plural}} <span class="azim-muted">{{c.count}}</span></button>
+        {{/each}}
+    </div>
+
     <div class="azmk-table-wrap">
         <table class="azmk-table">
             <thead>
@@ -69,7 +75,7 @@
                             </button>
                         </div>
                     </td>
-                    <td class="azmk-type"><i class="{{r.typeIcon}}" inert></i> {{r.typeLabel}}</td>
+                    <td class="azmk-type"><i class="{{r.typeIcon}}" inert></i> {{r.typeLabel}}{{#if r.categoryLabel}}<span class="azim-muted">{{r.categoryLabel}}</span>{{/if}}</td>
                     <td class="azmk-stats">{{r.stats}}</td>
                     <td class="azmk-num">{{r.priceText}}</td>
                     <td class="azmk-num" data-tooltip="{{r.rarityTip}}">{{r.rarity}}{{#if r.restricted}} <span class="azmk-restricted">R</span>{{/if}}</td>
