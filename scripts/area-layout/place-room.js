@@ -1,3 +1,4 @@
+import { roomTypeOf } from "./layout-types.js";
 import { MODULE_ID, PLACED_FLAG, doorSegment, placementData, roomPlan, snapToDoors } from "./room-plan.js";
 
 const placedFlag = doc => doc.getFlag(MODULE_ID, PLACED_FLAG);
@@ -60,7 +61,7 @@ function drawPreview(graphics, plan, { x, y, size }) {
 
 let cancelPlacing = null;
 
-export function pickPlace(layout, layoutId, roomId, color) {
+export function pickPlace(layout, layoutId, roomId) {
     cancelPlacing?.();
     const scene = canvas.scene;
     const plan = roomPlan(layout, roomId);
@@ -96,7 +97,7 @@ export function pickPlace(layout, layoutId, roomId, color) {
             swallow(event);
             if (event.button === 2) return finish();
             const origin = originAt(event);
-            finish(placeRoom(scene, layoutId, plan, origin, color));
+            finish(placeRoom(scene, layoutId, plan, origin, roomTypeOf(layout, plan.room).color));
         });
         on(window, "keydown", event => {
             if (event.key !== "Escape") return;

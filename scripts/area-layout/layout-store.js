@@ -13,7 +13,7 @@ export function readLayout(entry) {
 }
 
 export function layouts() {
-    return game.journal.filter(entry => isLayout(entry) && (game.user.isGM || readLayout(entry).rooms.length)).sort((a, b) => a.name.localeCompare(b.name));
+    return game.journal.filter(entry => isLayout(entry) && (game.user.isGM || readLayout(entry).shown)).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 async function layoutFolder() {

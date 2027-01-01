@@ -1,4 +1,5 @@
-import { bounds, clamp } from "./layout-core.js";
+import { clamp } from "./clean.js";
+import { bounds } from "./layout-core.js";
 
 const ROOM_HEIGHT = 1.6;
 const DECK_HEIGHT = 2;

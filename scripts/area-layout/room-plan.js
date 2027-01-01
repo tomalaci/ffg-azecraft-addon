@@ -1,4 +1,6 @@
+import { clamp } from "./clean.js";
 import { linksOf, squaresOf } from "./layout-core.js";
+import { linkTypeOf } from "./layout-types.js";
 
 export const MODULE_ID = "ffg-azecraft-addon";
 export const PLACED_FLAG = "areaLayout";
@@ -12,8 +14,6 @@ function paler(color) {
     const channels = color.match(/[\da-f]{2}/g).map(hex => Math.round(255 - (255 - parseInt(hex, 16)) * FLOOR_TINT));
     return `#${channels.map(value => value.toString(16).padStart(2, "0")).join("")}`;
 }
-
-const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
 function along(room, other, start, size) {
     const from = Math.max(room[start], other[start]);
@@ -45,7 +45,7 @@ export function roomPlan(layout, roomId) {
         const cell = nearestFree(Math.min(count - 1, Math.floor(at * count)), count, taken[side]);
         if (cell === undefined) return [];
         taken[side].add(cell);
-        return [{ link: link.id, kind: link.kind, side, cell }];
+        return [{ link: link.id, passage: linkTypeOf(layout, link).passage, side, cell }];
     });
     return { room, cols, rows, doors };
 }
@@ -93,10 +93,10 @@ export function placementData(plan, { x, y, size, layoutId, color }, placedDoors
         },
         walls: [
             ...solidWalls(plan, at).map(c => ({ c, flags: flags() })),
-            ...plan.doors.filter(door => door.kind !== "open" && !isShared(door)).map(door => ({
+            ...plan.doors.filter(door => door.passage !== "open" && !isShared(door)).map(door => ({
                 c: doorSegment(plan, door, at),
                 door: 1,
-                ds: door.kind === "blocked" ? 2 : 0,
+                ds: door.passage === "locked" ? 2 : 0,
                 animation: { type: "slide", texture: DOOR },
                 flags: flags({ link: door.link, side: door.side })
             }))

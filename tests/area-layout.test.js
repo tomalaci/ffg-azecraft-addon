@@ -1,11 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { PLAN, changeRoom, draggedRect, normalizeLayout, overlapping, removeDeck, playerLayout, removeRoom, roomAt, showRooms, squaresOf, toggleLink } from "../scripts/area-layout/layout-core.js";
+import { PLAN, addTo, changeIn, draggedRect, normalizeLayout, overlapping, removeDeck, playerLayout, removeFrom, roomAt, showRooms, squaresOf, toggleLink } from "../scripts/area-layout/layout-core.js";
 import { backToFront, boxScene, makeProjection, pointerInBox, pointerOnPlan, projectPointer } from "../scripts/area-layout/box-view.js";
 import { LaserSender, initLaser, mayShow, pointersOn } from "../scripts/area-layout/laser.js";
 import { fitPlan, movePlan, planViewBox, zoomPlan } from "../scripts/area-layout/plan-view.js";
-import { addMissingTypes, changeTypes, normalizeTypes, registerRoomTypes, roomTypes, typeOf, typesIn } from "../scripts/area-layout/room-types.js";
+import { linkTypeOf, roomTypeOf } from "../scripts/area-layout/layout-types.js";
+import { layouts } from "../scripts/area-layout/layout-store.js";
+import { initShowPlayers, showPlayers } from "../scripts/area-layout/show-players.js";
 import { USERS, stubFoundry } from "./foundry-stub.js";
 import { placementData, roomPlan, snapToDoors } from "../scripts/area-layout/room-plan.js";
 
@@ -15,7 +17,7 @@ const layoutOf = (rooms, links = [], decks = 1) => normalizeLayout({ name: "Test
 test("an imported layout is cleaned: sizes fit the plan, broken and double links go", () => {
     const layout = normalizeLayout({
         rooms: [room("a", 999, -5, 999, 2, { type: "<b>", deck: 9 }), room("a", 0, 0, 1, 1), room("b", 0, 0, 2, 2), room("<b>", 0, 0, 1, 1), null],
-        links: [{ id: "1", a: "a", b: "b" }, { id: "2", a: "b", b: "a" }, { id: "3", a: "a", b: "gone" }, { id: "4", a: "a", b: "a" }]
+        links: [{ id: "1", a: "a", b: "b", kind: "door" }, { id: "2", a: "b", b: "a" }, { id: "3", a: "a", b: "gone" }, { id: "4", a: "a", b: "a" }]
     });
     assert.deepEqual(layout.rooms.map(r => r.id), ["a", "b"]);
     assert.deepEqual([layout.rooms[0].x, layout.rooms[0].y, layout.rooms[0].w], [0, 0, PLAN.width]);
@@ -27,7 +29,7 @@ test("an imported layout is cleaned: sizes fit the plan, broken and double links
 
 test("removing a room removes its links, removing a deck its rooms; higher decks move down and tall rooms shrink", () => {
     const layout = layoutOf([room("a", 0, 0, 2, 2), room("b", 5, 0, 2, 2, { deck: 1 }), room("c", 9, 0, 2, 2, { deck: 2 }), room("tall", 20, 0, 2, 2, { span: 3 })], [{ id: "l", a: "a", b: "c" }], 3);
-    assert.equal(removeRoom(layout, "a").links.length, 0);
+    assert.equal(removeFrom(layout, "rooms", "a").links.length, 0);
     const fewer = removeDeck(layout, 1);
     assert.deepEqual(fewer.rooms.map(r => [r.id, r.deck, r.span]), [["a", 0, 1], ["c", 1, 1], ["tall", 0, 2]]);
 });
@@ -95,13 +97,13 @@ test("the view always fits the whole layout", () => {
 test("squares follow the box until they are set", () => {
     const layout = layoutOf([room("a", 0, 0, 3, 4)]);
     assert.deepEqual(squaresOf(layout.rooms[0]), { cols: 6, rows: 8 });
-    assert.deepEqual(squaresOf(changeRoom(layout, "a", { cols: 20 }).rooms[0]), { cols: 20, rows: 8 });
+    assert.deepEqual(squaresOf(changeIn(layout, "rooms", "a", { cols: 20 }).rooms[0]), { cols: 20, rows: 8 });
 });
 
-const pair = layoutOf([room("a", 0, 0, 3, 3), room("b", 3, 0, 4, 3), room("c", 0, 3, 3, 2)], [{ id: "ab", a: "a", b: "b" }, { id: "ac", a: "a", b: "c", kind: "open" }]);
+const pair = layoutOf([room("a", 0, 0, 3, 3), room("b", 3, 0, 4, 3), room("c", 0, 3, 3, 2)], [{ id: "ab", a: "a", b: "b", kind: "door" }, { id: "ac", a: "a", b: "c", kind: "open" }]);
 
 test("doorways face the linked room", () => {
-    assert.deepEqual(roomPlan(pair, "a").doors, [{ link: "ab", kind: "door", side: "east", cell: 3 }, { link: "ac", kind: "open", side: "south", cell: 3 }]);
+    assert.deepEqual(roomPlan(pair, "a").doors, [{ link: "ab", passage: "door", side: "east", cell: 3 }, { link: "ac", passage: "open", side: "south", cell: 3 }]);
     assert.equal(roomPlan(pair, "b").doors[0].side, "west");
 });
 
@@ -198,21 +200,40 @@ test("the plan opens with every room in view", () => {
     for (const r of tower.rooms) assert.ok(r.x >= x && r.y >= y && r.x + r.w <= x + w && r.y + r.h <= y + h);
 });
 
-test("quick changes to room types all survive, and an import only adds types the world lacks", async () => {
-    const world = stubFoundry();
-    registerRoomTypes(() => {});
-    await Promise.all([changeTypes(types => [...types, { id: "x", label: "X", color: "#123456" }]), changeTypes(types => types.filter(t => t.id !== "lab"))]);
-    await addMissingTypes([{ id: "x", label: "Other", color: "#000000" }, { id: "y", label: "Y", color: "red" }]);
-    assert.equal(typeOf(roomTypes(), "x").label, "X");
-    assert.equal(typeOf(roomTypes(), "lab").label, "No type");
-    assert.match(typeOf(roomTypes(), "y").color, /^#/);
-    assert.deepEqual(typesIn(roomTypes(), layoutOf([room("a", 0, 0, 1, 1, { type: "x" })])).map(t => t.id), ["x"]);
-    world.beforeSave = () => { throw new Error("refused"); };
-    await assert.rejects(changeTypes(types => types));
-    world.beforeSave = null;
-    await changeTypes(() => []);
-    assert.deepEqual(roomTypes(), []);
-    assert.deepEqual(normalizeTypes("nonsense"), []);
+test("each layout has its own room and connection types; rooms and connections of a deleted type have none", () => {
+    const layout = layoutOf([room("a", 0, 0, 1, 1, { type: "lab" }), room("b", 1, 0, 1, 1)], [{ id: "x", a: "a", b: "b", kind: "blocked" }]);
+    assert.equal(roomTypeOf(layout, layout.rooms[0]).label, "Lab");
+    const own = changeIn(addTo(layout, "linkTypes", { id: "vent", label: "Vent", line: "zigzag", color: "red", passage: "open" }), "links", "x", { kind: "vent" });
+    assert.deepEqual([linkTypeOf(own, own.links[0]).line, roomPlan(own, "a").doors[0].passage], ["solid", "open"]);
+    assert.match(linkTypeOf(own, own.links[0]).color, /^#/);
+    const bare = removeFrom(removeFrom(own, "linkTypes", "vent"), "types", "lab");
+    assert.deepEqual([linkTypeOf(bare, bare.links[0]).label, roomTypeOf(bare, bare.rooms[0]).label], ["No type", "No type"]);
+    assert.equal(layout.linkTypes.length, 5);
+    const none = normalizeLayout({ ...layout, types: [], linkTypes: [], links: [] });
+    assert.deepEqual([none.types, none.linkTypes, toggleLink(none, "a", "b", "1").links[0].kind], [[], [], ""]);
+});
+
+test("players can pick a layout only when the GM shows it, even if its rooms are shown or none are", () => {
+    const entry = (name, shown, rooms) => ({ name, flags: { "ffg-azecraft-addon": { areaLayout: { shown, rooms } } } });
+    const journal = [entry("Open", true, []), entry("Secret", false, [room("a", 0, 0, 1, 1, { shown: true })]), { name: "Diary" }];
+    stubFoundry({ as: USERS.player, journal });
+    assert.deepEqual(layouts().map(e => e.name), ["Open"]);
+    stubFoundry({ journal });
+    assert.deepEqual(layouts().map(e => e.name), ["Open", "Secret"]);
+});
+
+test("showing a layout opens it for players, but not for GMs or when a player asks", async () => {
+    const opened = [];
+    const world = stubFoundry({ as: USERS.player });
+    initShowPlayers(view => opened.push([view.layout, view.tab, view.deck]));
+    await world.fire("ready");
+    showPlayers({ layout: "L", tab: "box", deck: 1 });
+    world.receive(world.sent[0], USERS.other);
+    assert.deepEqual(opened, []);
+    world.receive(world.sent[0], USERS.gm);
+    assert.deepEqual(opened, [["L", "box", 1]]);
+    stubFoundry({ as: USERS.gm }).receive(world.sent[0], USERS.gm);
+    assert.equal(opened.length, 1);
 });
 
 test("a laser pointer reaches the others, follows its layout and goes out when it stops", async () => {

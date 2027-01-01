@@ -33,7 +33,7 @@
 }
 
 .azal-tabs, .azal-group { display: flex; gap: 3px; }
-.azal .azal-edit { margin-left: auto; }
+.azal .azal-push { margin-left: auto; }
 .azal-spread { display: flex; align-items: center; gap: 6px; font-size: 12px; }
 .azal-spread input { width: 130px; }
 
@@ -119,12 +119,16 @@
 .azal-links small { flex: none; color: #a9c0d0; }
 .azal-elsewhere { display: flex; flex-wrap: wrap; gap: 4px; }
 
-.azal-types { display: flex; flex-direction: column; gap: 8px; align-items: start; min-height: 0; overflow-y: auto; }
-.azal-types ul { display: flex; flex-direction: column; gap: 4px; width: min(460px, 100%); margin: 0; padding: 0; list-style: none; }
-.azal-types li { display: flex; align-items: center; gap: 6px; margin: 0; }
-.azal-types input[type="color"] { flex: 0 0 48px; height: 32px; padding: 2px; }
-.azal-types input[type="text"] { flex: 1; }
-.azal-types li button { flex: none; }
+.azal-setup { flex: 1; min-height: 0; overflow-y: auto; }
+.azal-setup fieldset { display: flex; flex-direction: column; gap: 16px; max-width: 860px; margin: 0; padding: 0; border: none; }
+.azal-setup section { display: flex; flex-direction: column; gap: 6px; align-items: start; }
+.azal-setup ul { display: flex; flex-direction: column; gap: 4px; width: 100%; margin: 0; padding: 0; list-style: none; }
+.azal-setup li { display: flex; align-items: center; gap: 6px; margin: 0; }
+.azal-setup input[type="color"] { flex: 0 0 48px; height: 32px; padding: 2px; }
+.azal-setup input[type="text"] { flex: 1 1 200px; min-width: 0; max-width: 380px; }
+.azal-setup select { flex: 0 1 170px; width: auto; min-width: 0; }
+.azal-setup li button { flex: none; }
+.azal-setup small { flex: 0 0 104px; color: #a9c0d0; }
 .azal-empty { margin: auto; }
 
 [data-azal-view][data-tool="move"] { cursor: grab; }
@@ -150,11 +154,10 @@
     pointer-events: none;
 }
 
-.azal-link { stroke: #eef6fb; stroke-width: 0.12; stroke-linecap: round; opacity: 0.75; pointer-events: none; }
-.azal-link--open { stroke-dasharray: 0.01 0.35; }
-.azal-link--climb { stroke: #72d4ff; }
-.azal-link--mechanical { stroke: #ffc857; stroke-width: 0.25; }
-.azal-link--blocked { stroke: #ff5d5d; stroke-dasharray: 0.4 0.3; }
+.azal-link { stroke: var(--c); stroke-width: 0.12; stroke-linecap: round; opacity: 0.75; pointer-events: none; }
+.azal-link--dotted { stroke-dasharray: 0.01 0.35; }
+.azal-link--thick { stroke-width: 0.25; }
+.azal-link--dashed { stroke-dasharray: 0.4 0.3; }
 
 .azal-deck polygon { fill: none; stroke: rgba(116, 200, 255, 0.28); stroke-width: 0.05; pointer-events: none; }
 .azal-pane svg .azal-deck text { fill: #72d4ff; text-anchor: start; }

@@ -1,7 +1,7 @@
-import { LINK_KINDS, PLAN, isOnDeck, overlapping } from "./layout-core.js";
+import { PLAN, isOnDeck, overlapping } from "./layout-core.js";
 import { boxScene, projectPointer } from "./box-view.js";
+import { linkTypeOf, roomTypeOf } from "./layout-types.js";
 import { planViewBox } from "./plan-view.js";
-import { typeOf } from "./room-types.js";
 
 const escape = text => foundry.utils.escapeHTML(String(text));
 const middle = room => [room.x + room.w / 2, room.y + room.h / 2];
@@ -15,9 +15,9 @@ const HANDLE = 0.7;
 const BOX_LABEL_PIXELS = 14;
 const LASER_PIXELS = 5;
 
-function roomTitle(room, types, overlaps) {
+function roomTitle(room, layout, overlaps) {
     const remarks = [
-        typeOf(types, room.type).label,
+        roomTypeOf(layout, room).label,
         ...(game.user.isGM && !room.shown ? ["hidden from players"] : []),
         ...(overlaps?.has(room.id) ? ["shares space with another room"] : [])
     ];
@@ -30,6 +30,8 @@ const roomClasses = (room, { selected, linking }) => [
     room.shown ? "" : "azal-unshown"
 ].join(" ");
 
+const linkLine = ({ color, line }, [x1, y1], [x2, y2]) => `<line class="azal-link azal-link--${line}" style="--c: ${color}" x1="${round(x1)}" y1="${round(y1)}" x2="${round(x2)}" y2="${round(y2)}"/>`;
+
 function planLabel(room, zoom) {
     const size = Math.min(LABEL_SIZE, (room.w - 0.3) / (room.name.length * CHARACTER_WIDTH));
     const [x, y] = middle(room);
@@ -38,8 +40,8 @@ function planLabel(room, zoom) {
 
 function planRoom(room, state, overlaps) {
     const handle = state.selected === room.id && state.activeTool === "rooms";
-    return `<g class="azal-room ${roomClasses(room, state)} ${overlaps.has(room.id) ? "azal-overlap" : ""}" data-room="${room.id}" style="--c: ${typeOf(state.types, room.type).color}">
-        ${roomTitle(room, state.types, overlaps)}
+    return `<g class="azal-room ${roomClasses(room, state)} ${overlaps.has(room.id) ? "azal-overlap" : ""}" data-room="${room.id}" style="--c: ${roomTypeOf(state.layout, room).color}">
+        ${roomTitle(room, state.layout, overlaps)}
         <rect x="${room.x}" y="${room.y}" width="${room.w}" height="${room.h}"/>
         ${handle ? `<rect class="azal-handle" data-handle x="${room.x + room.w - HANDLE / 2}" y="${room.y + room.h - HANDLE / 2}" width="${HANDLE}" height="${HANDLE}"/>` : ""}
     </g>`;
@@ -51,10 +53,8 @@ export function planSvg(state) {
     const below = layout.rooms.filter(room => !isOnDeck(room, deck) && isOnDeck(room, deck - 1));
     const overlaps = game.user.isGM ? overlapping(layout) : new Set();
     const rooms = new Map(here.map(room => [room.id, room]));
-    const links = layout.links.filter(link => rooms.has(link.a) && rooms.has(link.b)).map(link => {
-        const [[x1, y1], [x2, y2]] = [middle(rooms.get(link.a)), middle(rooms.get(link.b))];
-        return `<line class="azal-link azal-link--${link.kind}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"><title>${LINK_KINDS[link.kind].label}</title></line>`;
-    });
+    const links = layout.links.filter(link => rooms.has(link.a) && rooms.has(link.b))
+        .map(link => linkLine(linkTypeOf(layout, link), middle(rooms.get(link.a)), middle(rooms.get(link.b))));
     return {
         viewBox: planViewBox(state.planView),
         html: `<defs><pattern id="azal-grid" width="1" height="1" patternUnits="userSpaceOnUse"><path d="M1 0H0V1"/></pattern></defs>
@@ -71,7 +71,7 @@ export function planSvg(state) {
 const unitsPerPixel = (width, height, screen) => Math.max(width / screen.width, height / screen.height);
 
 export function boxSvg(state) {
-    const { layout, boxView, deck: currentDeck, types } = state;
+    const { layout, boxView, deck: currentDeck } = state;
     const scene = boxScene(layout, boxView);
     const [across, down] = scene.reach.map(reach => reach / boxView.zoom);
     const [x, y] = boxView.offset;
@@ -81,9 +81,9 @@ export function boxSvg(state) {
         return `<g class="azal-deck ${deck.index === currentDeck ? "azal-deck--on" : ""}"><polygon points="${path(deck.corners)}"/>
             <text x="${round(left)}" y="${round(top + label)}" font-size="${label}">${escape(deck.name)}</text></g>`;
     });
-    const boxes = scene.boxes.map(({ room, faces }) => `<g class="azal-box ${roomClasses(room, state)}" data-room="${room.id}" style="--c: ${typeOf(types, room.type).color}">
-        ${roomTitle(room, types)}${faces.map(face => `<polygon class="azal-face--${face.side}" data-side="${face.side}" points="${path(face.points)}"/>`).join("")}</g>`);
-    const links = scene.links.map(({ kind, from, to }) => `<line class="azal-link azal-link--${kind}" x1="${round(from[0])}" y1="${round(from[1])}" x2="${round(to[0])}" y2="${round(to[1])}"/>`);
+    const boxes = scene.boxes.map(({ room, faces }) => `<g class="azal-box ${roomClasses(room, state)}" data-room="${room.id}" style="--c: ${roomTypeOf(layout, room).color}">
+        ${roomTitle(room, layout)}${faces.map(face => `<polygon class="azal-face--${face.side}" data-side="${face.side}" points="${path(face.points)}"/>`).join("")}</g>`);
+    const links = scene.links.map(link => linkLine(linkTypeOf(layout, link), link.from, link.to));
     const labels = scene.boxes.filter(({ room }) => isOnDeck(room, currentDeck))
         .map(box => `<text class="azal-label" x="${round(box.label[0])}" y="${round(box.label[1])}" font-size="${label}">${escape(box.room.name)}</text>`);
     return {

@@ -1,13 +1,15 @@
 import { SceneSpaceApp } from "../ui/scene-space.js";
 import { refreshToolbar } from "../toolbar/toolbar.js";
-import { LINK_KINDS, MAX_ROOMS, addDeck, changeRoom, clamp, draggedRect, isOnDeck, linksOf, normalizeLayout, removeDeck, removeRoom, roomAt, showRooms, squaresOf, toggleLink } from "./layout-core.js";
+import { clamp } from "./clean.js";
+import { MAX_DECKS, MAX_ROOMS, addDeck, addTo, changeIn, draggedRect, isOnDeck, linksOf, normalizeLayout, removeDeck, removeFrom, roomAt, showRooms, squaresOf, toggleLink } from "./layout-core.js";
+import { LINES, MAX_TYPES, PASSAGES, roomTypeOf, linkTypeOf } from "./layout-types.js";
 import { pointerInBox, pointerOnPlan } from "./box-view.js";
 import { boxSvg, elsewhereHtml, laserSvg, planSvg } from "./layout-svg.js";
 import { LaserSender, initLaser, mayShow, pointersOn } from "./laser.js";
 import { createLayout, isLayout, layouts, readLayout, saveLayout } from "./layout-store.js";
 import { fitPlan, movePlan, zoomPlan } from "./plan-view.js";
-import { MAX_TYPES, addMissingTypes, changeTypes, registerRoomTypes, roomTypes, typeOf, typesIn } from "./room-types.js";
 import { initPlacing, pickPlace, placedRooms, removePlacedRoom } from "./place-room.js";
+import { initShowPlayers, showPlayers } from "./show-players.js";
 
 const MODULE_ID = "ffg-azecraft-addon";
 const TEMPLATE = `modules/${MODULE_ID}/templates/area-layout/area-layout.hbs`;
@@ -23,10 +25,17 @@ const LEFT_BUTTON = 0;
 const TABS = [
     { id: "plan", label: "Plan", icon: "fa-solid fa-map" },
     { id: "box", label: "3D View", icon: "fa-solid fa-cube" },
-    { id: "types", label: "Room Types", icon: "fa-solid fa-palette", gmOnly: true }
+    { id: "setup", label: "Layout Setup", icon: "fa-solid fa-sliders", gmOnly: true }
 ];
 
+const NEW_TYPES = {
+    types: { label: "New room type", color: "#72d4ff" },
+    linkTypes: { label: "New connection type", color: "#72d4ff", line: "solid", passage: "door" }
+};
+
+const count = (number, noun) => `${number} ${noun}${number === 1 ? "" : "s"}`;
 const options = (entries, chosen) => entries.map(([value, label]) => ({ value, label, selected: value === chosen }));
+const typeOptions = (types, chosen) => options([...(types.some(type => type.id === chosen) ? [] : [[chosen, "No type"]]), ...types.map(type => [type.id, type.label])], chosen);
 const newId = () => foundry.utils.randomID();
 const confirm = (title, content) => foundry.applications.api.DialogV2.confirm({ window: { title }, content: `<p>${content}</p>`, rejectClose: false });
 
@@ -59,16 +68,16 @@ export class AreaLayoutApp extends SceneSpaceApp {
             hideAll: AreaLayoutApp.#onHideAll,
             toggleLinking: AreaLayoutApp.#onToggleLinking,
             selectRoom: AreaLayoutApp.#onSelectRoom,
-            unlink: AreaLayoutApp.#onUnlink,
-            removeRoom: AreaLayoutApp.#onRemoveRoom,
+            remove: AreaLayoutApp.#onRemove,
             placeRoom: AreaLayoutApp.#onPlaceRoom,
             unplaceRoom: AreaLayoutApp.#onUnplaceRoom,
             addType: AreaLayoutApp.#onAddType,
-            removeType: AreaLayoutApp.#onRemoveType
+            toggleLayoutShown: AreaLayoutApp.#onToggleLayoutShown,
+            showPlayers: AreaLayoutApp.#onShowPlayers
         }
     };
 
-    static PARTS = { body: { template: TEMPLATE, scrollable: [".azal-side", ".azal-types"] } };
+    static PARTS = { body: { template: TEMPLATE, scrollable: [".azal-side", ".azal-setup"] } };
 
     entryId = null;
     layout = null;
@@ -81,10 +90,10 @@ export class AreaLayoutApp extends SceneSpaceApp {
     planView = null;
     boxView = { ...BOX_VIEW, hidden: new Set() };
     draft = null;
-    types = [];
     #undo = [];
     #saving = Promise.resolve();
     #unsaved = 0;
+    #released = Promise.resolve();
     #laser = new LaserSender();
 
     get entry() {
@@ -135,7 +144,6 @@ export class AreaLayoutApp extends SceneSpaceApp {
     async _prepareContext() {
         const all = layouts();
         if (!all.some(entry => entry.id === this.entryId)) this.open(all[0]);
-        this.types = roomTypes();
         const { isGM } = game.user;
         const { layout, activeTool, tab } = this;
         const tools = [
@@ -146,11 +154,11 @@ export class AreaLayoutApp extends SceneSpaceApp {
         return {
             isGM,
             layout,
-            layouts: options(all.map(entry => [entry.id, entry.name]), this.entryId),
+            layouts: options(all.map(entry => [entry.id, isGM && !readLayout(entry).shown ? `${entry.name} (hidden)` : entry.name]), this.entryId),
             editing: this.editing && isGM,
             canUndo: this.#undo.length > 0,
             tabs: TABS.filter(({ gmOnly }) => isGM || !gmOnly).map(t => ({ ...t, active: t.id === tab })),
-            onTypes: tab === "types",
+            setup: tab === "setup" && layout ? this.#setupContext() : null,
             onPlan: tab === "plan",
             onBox: tab === "box",
             tools: tools.map(t => ({ ...t, active: t.id === activeTool })),
@@ -158,19 +166,36 @@ export class AreaLayoutApp extends SceneSpaceApp {
             hint: this.#hint(),
             spread: this.boxView.spread,
             decks: layout?.decks.map((deck, index) => ({ ...deck, index, active: index === this.deck, drawn: !this.boxView.hidden.has(index) })).filter(deck => !deck.unseen).reverse(),
-            manyDecks: layout?.decks.length > 1,
             linking: this.linking,
             room: this.#roomContext(),
             shownCount: layout?.rooms.filter(room => room.shown).length,
-            roomCount: layout?.rooms.length,
-            types: this.types,
-            canAddType: this.types.length < MAX_TYPES
+            roomCount: layout?.rooms.length
+        };
+    }
+
+    #setupContext() {
+        const { decks, types, linkTypes, rooms, links } = this.layout;
+        const roomsWhere = test => count(rooms.filter(test).length, "room");
+        return {
+            decks: decks.map((deck, index) => ({ ...deck, index, uses: roomsWhere(room => room.deck === index) })).reverse(),
+            manyDecks: decks.length > 1,
+            canAddDeck: decks.length < MAX_DECKS,
+            types: types.map(type => ({ ...type, uses: roomsWhere(room => room.type === type.id) })),
+            canAddType: types.length < MAX_TYPES,
+            linkTypes: linkTypes.map(type => ({
+                ...type,
+                uses: count(links.filter(link => link.kind === type.id).length, "connection"),
+                lines: options(Object.entries(LINES), type.line),
+                passages: options(Object.entries(PASSAGES), type.passage)
+            })),
+            canAddLinkType: linkTypes.length < MAX_TYPES
         };
     }
 
     #hint() {
-        if (this.linking) return "Click the room to link to.";
+        if (this.linking) return "Click the room to connect to.";
         const { activeTool, tab } = this;
+        if (!game.user.isGM && !this.layout?.rooms.length) return "The GM hasn't shown any rooms of this layout yet.";
         if (activeTool === "laser") return "Point at something: everyone looking at this layout sees your pointer.";
         if (activeTool === "rooms") return "Drag on empty space for a new room. Drag a room to move it, its corner to resize. Arrows move, Delete removes.";
         return tab === "plan" ? "Drag to move around, scroll to zoom, click a room to select it." : "Drag to turn, right-drag to move, scroll to zoom, click a room to select it.";
@@ -179,21 +204,21 @@ export class AreaLayoutApp extends SceneSpaceApp {
     #roomContext() {
         const room = this.#room;
         if (!room) return null;
-        const { layout, types } = this;
+        const { layout } = this;
         return {
             ...room,
-            typeLabel: typeOf(types, room.type).label,
+            typeLabel: roomTypeOf(layout, room).label,
             deckName: layout.decks[room.deck].name,
             maxSpan: layout.decks.length - room.deck,
             squares: squaresOf(room),
-            types: options([...(types.some(type => type.id === room.type) ? [] : [[room.type, "No type"]]), ...types.map(type => [type.id, type.label])], room.type),
+            types: typeOptions(layout.types, room.type),
             decks: options(layout.decks.map((deck, index) => [index, deck.name]), room.deck),
             links: linksOf(layout, room.id).map(link => ({
                 id: link.id,
                 otherId: link.other.id,
                 name: link.other.name,
-                kind: LINK_KINDS[link.kind].label,
-                kinds: options(Object.entries(LINK_KINDS).map(([kind, { label }]) => [kind, label]), link.kind)
+                kind: linkTypeOf(layout, link).label,
+                kinds: typeOptions(layout.linkTypes, link.kind)
             })),
             placed: placedRooms(this.entryId).has(room.id)
         };
@@ -201,6 +226,11 @@ export class AreaLayoutApp extends SceneSpaceApp {
 
     async _onFirstRender(context, renderOptions) {
         await super._onFirstRender(context, renderOptions);
+        this.element.addEventListener("pointerdown", () => {
+            this.#released = new Promise(resolve => {
+                for (const type of ["pointerup", "pointercancel"]) window.addEventListener(type, resolve, { once: true, capture: true });
+            });
+        }, { capture: true });
         this.element.addEventListener("change", event => this.#onChange(event));
         this.element.addEventListener("input", event => this.#onInput(event));
     }
@@ -260,12 +290,15 @@ export class AreaLayoutApp extends SceneSpaceApp {
     }
 
     #change(layout, { from = this.layout } = {}) {
-        if (JSON.stringify(layout) !== JSON.stringify(from)) {
-            this.#undo.push(from);
-            if (this.#undo.length > UNDO_MAX) this.#undo.shift();
-            this.#save(layout);
-        }
+        this.#keep(layout, from);
         return this.render();
+    }
+
+    #keep(layout, from = this.layout) {
+        if (JSON.stringify(layout) === JSON.stringify(from)) return;
+        this.#undo.push(from);
+        if (this.#undo.length > UNDO_MAX) this.#undo.shift();
+        this.#save(layout);
     }
 
     #save(layout) {
@@ -364,8 +397,8 @@ export class AreaLayoutApp extends SceneSpaceApp {
             if (now.x === start.x && now.y === start.y && !moved) return;
             moved = true;
             if (!room) this.draft = draggedRect(start, now);
-            else if (resizing) this.layout = changeRoom(before, roomId, { w: Math.max(1, now.x - room.x + 1), h: Math.max(1, now.y - room.y + 1) });
-            else this.layout = changeRoom(before, roomId, { x: room.x + now.x - start.x, y: room.y + now.y - start.y });
+            else if (resizing) this.layout = changeIn(before, "rooms", roomId, { w: Math.max(1, now.x - room.x + 1), h: Math.max(1, now.y - room.y + 1) });
+            else this.layout = changeIn(before, "rooms", roomId, { x: room.x + now.x - start.x, y: room.y + now.y - start.y });
             this.#draw();
         }, completed => {
             const { draft } = this;
@@ -410,9 +443,8 @@ export class AreaLayoutApp extends SceneSpaceApp {
     #addRoom(rect) {
         if (this.layout.rooms.length >= MAX_ROOMS) return ui.notifications.warn(`A layout holds at most ${MAX_ROOMS} rooms.`);
         const id = newId();
-        const room = { id, name: `Room ${this.layout.rooms.length + 1}`, type: this.types[0]?.id, deck: this.deck, ...rect };
-        const layout = normalizeLayout({ ...this.layout, rooms: [...this.layout.rooms, room] });
-        this.#change(layout);
+        const room = { id, name: `Room ${this.layout.rooms.length + 1}`, type: this.layout.types[0]?.id, deck: this.deck, ...rect };
+        this.#change(addTo(this.layout, "rooms", room));
         return this.#select(id);
     }
 
@@ -427,7 +459,7 @@ export class AreaLayoutApp extends SceneSpaceApp {
         if (!room) return;
         if (event.key === "Escape") return this.#select(null);
         if (this.activeTool !== "rooms") return;
-        this.#change(step ? changeRoom(this.layout, room.id, { x: room.x + step[0], y: room.y + step[1] }) : removeRoom(this.layout, room.id))
+        this.#change(step ? changeIn(this.layout, "rooms", room.id, { x: room.x + step[0], y: room.y + step[1] }) : removeFrom(this.layout, "rooms", room.id))
             .then(() => this.#svg?.focus({ preventScroll: true }));
     }
 
@@ -444,27 +476,26 @@ export class AreaLayoutApp extends SceneSpaceApp {
             this.open(game.journal.get(value));
             return this.render();
         }
-        if (name === "layoutName") return this.#change(normalizeLayout({ ...this.layout, name: value }));
         if (name === "deckDrawn") {
             const index = Number(target.dataset.deck);
             if (target.checked) this.boxView.hidden.delete(index);
             else this.boxView.hidden.add(index);
             return this.#draw();
         }
-        if (name === "deckName") {
-            return this.#change(normalizeLayout({ ...this.layout, decks: this.layout.decks.map((deck, i) => (i === Number(target.dataset.deck) ? { name: value } : deck)) }));
-        }
-        if (target.dataset.type) {
-            const { type, field } = target.dataset;
-            return changeTypes(types => types.map(t => (t.id === type ? { ...t, [field]: value } : t)));
-        }
-        if (target.dataset.link) {
-            return this.#change(normalizeLayout({ ...this.layout, links: this.layout.links.map(link => (link.id === target.dataset.link ? { ...link, kind: value } : link)) }));
-        }
-        if (target.dataset.room !== undefined) {
-            if (name === "deck") this.deck = Number(value);
-            return this.#change(changeRoom(this.layout, this.selected, { [name]: value }));
-        }
+        if (name === "deck") this.deck = Number(value);
+        this.#keep(this.#edited(target));
+        // Clicking a button ends the typing before it: redrawing between its mouse down and up would lose the click.
+        if (!target.matches("select")) await this.#released;
+        await new Promise(resolve => setTimeout(resolve));
+        return this.render();
+    }
+
+    #edited({ name, value, dataset: { deckName, part, id, field, room } }) {
+        const { layout } = this;
+        if (name === "layoutName") return normalizeLayout({ ...layout, name: value });
+        if (deckName) return normalizeLayout({ ...layout, decks: layout.decks.map((deck, i) => (i === Number(deckName) ? { name: value } : deck)) });
+        if (part) return changeIn(layout, part, id, { [field]: value });
+        return room === undefined ? layout : changeIn(layout, "rooms", this.selected, { [name]: value });
     }
 
     static async #onNewLayout() {
@@ -483,7 +514,7 @@ export class AreaLayoutApp extends SceneSpaceApp {
     static async #onImport() {
         const text = await foundry.applications.api.DialogV2.prompt({
             window: { title: "Import layout", icon: "fa-solid fa-file-import" },
-            content: '<p>Choose a layout file (.json) saved with Export. Its rooms start hidden from players.</p><input type="file" name="file" accept=".json,application/json">',
+            content: '<p>Choose a layout file (.json) saved with Export. The layout and its rooms start hidden from players.</p><input type="file" name="file" accept=".json,application/json">',
             ok: { label: "Import", icon: "fa-solid fa-file-import", callback: (event, button) => button.form.elements.file.files[0]?.text() },
             rejectClose: false
         });
@@ -491,8 +522,7 @@ export class AreaLayoutApp extends SceneSpaceApp {
         try {
             const raw = JSON.parse(text);
             if (!Array.isArray(raw?.rooms)) throw new Error("no rooms in the file");
-            await addMissingTypes(raw.types);
-            this.open(await createLayout(showRooms(normalizeLayout(raw), false)));
+            this.open(await createLayout(showRooms(normalizeLayout({ ...raw, shown: false }), false)));
             this.render();
         } catch (error) {
             ui.notifications.error(`That is not a layout file: ${error.message}`);
@@ -500,8 +530,7 @@ export class AreaLayoutApp extends SceneSpaceApp {
     }
 
     static #onExport() {
-        const data = { ...this.layout, types: typesIn(this.types, this.layout) };
-        foundry.utils.saveDataToFile(JSON.stringify(data, null, 2), "application/json", `${this.layout.name.slugify()}.json`);
+        foundry.utils.saveDataToFile(JSON.stringify(this.layout, null, 2), "application/json", `${this.layout.name.slugify()}.json`);
     }
 
     static #onUndo() {
@@ -538,6 +567,15 @@ export class AreaLayoutApp extends SceneSpaceApp {
         this.render();
     }
 
+    async present({ layout, tab, deck }) {
+        this.open(game.journal.get(layout));
+        this.tab = tab;
+        if (this.layout?.decks[deck] && !this.layout.decks[deck].unseen) this.deck = deck;
+        if (this.minimized) await this.maximize();
+        await this.render({ force: true });
+        refreshToolbar();
+    }
+
     static #onShowDeck(event, target) {
         this.deck = Number(target.dataset.deck);
         const room = this.#room;
@@ -552,13 +590,30 @@ export class AreaLayoutApp extends SceneSpaceApp {
         this.selected = null;
     }
 
-    static #onRemoveDeck() {
+    static #onRemoveDeck(event, target) {
+        const index = Number(target.dataset.deck);
         this.boxView.hidden = new Set();
-        this.#change(removeDeck(this.layout, this.deck));
+        if (this.deck > index) this.deck--;
+        this.#change(removeDeck(this.layout, index));
+    }
+
+    static #onToggleLayoutShown() {
+        this.#change({ ...this.layout, shown: !this.layout.shown });
+    }
+
+    static async #onShowPlayers() {
+        const { entryId, tab, deck } = this;
+        this.#change({ ...this.layout, shown: true });
+        await this.#saving;
+        if (!readLayout(game.journal.get(entryId)).shown) return;
+        showPlayers({ layout: entryId, tab, deck });
+        const rooms = this.layout.rooms.some(room => room.shown) ? "" : " None of its rooms are shown yet, so they see an empty layout.";
+        const players = game.users.filter(user => user.active && !user.isGM).length;
+        ui.notifications.info(`${players ? `Opened for ${count(players, "player")}.` : "No players are connected, but they can open the layout now."}${rooms}`);
     }
 
     static #onToggleShown() {
-        this.#change(changeRoom(this.layout, this.selected, { shown: !this.#room.shown }));
+        this.#change(changeIn(this.layout, "rooms", this.selected, { shown: !this.#room.shown }));
     }
 
     static async #onShowAll() {
@@ -580,12 +635,9 @@ export class AreaLayoutApp extends SceneSpaceApp {
         this.#select(target.dataset.id);
     }
 
-    static #onUnlink(event, target) {
-        this.#change(normalizeLayout({ ...this.layout, links: this.layout.links.filter(link => link.id !== target.dataset.id) }));
-    }
-
-    static #onRemoveRoom() {
-        this.#change(removeRoom(this.layout, this.selected));
+    static #onRemove(event, target) {
+        const { part, id } = target.dataset;
+        this.#change(removeFrom(this.layout, part, id));
     }
 
     static async #onPlaceRoom() {
@@ -594,7 +646,7 @@ export class AreaLayoutApp extends SceneSpaceApp {
         await this.minimize();
         ui.notifications.info(`Click where "${room.name}" goes. It snaps to the doors of linked rooms; hold Shift to stop that. Right-click or Esc cancels.`);
         try {
-            await pickPlace(this.layout, this.entryId, room.id, typeOf(this.types, room.type).color);
+            await pickPlace(this.layout, this.entryId, room.id);
         } catch (error) {
             ui.notifications.error(`The room could not be placed: ${error.message}`);
         } finally {
@@ -608,25 +660,18 @@ export class AreaLayoutApp extends SceneSpaceApp {
         this.render();
     }
 
-    static #onAddType() {
-        return changeTypes(types => [...types, { id: newId(), label: "New type", color: "#72d4ff" }]);
-    }
-
-    static async #onRemoveType(event, target) {
-        const { id } = target.dataset;
-        const used = layouts().reduce((sum, entry) => sum + readLayout(entry).rooms.filter(room => room.type === id).length, 0);
-        const label = foundry.utils.escapeHTML(typeOf(this.types, id).label);
-        if (used && !await confirm("Delete room type", `${used} rooms use <strong>${label}</strong>. They will have no type and turn grey. Delete it?`)) return;
-        return changeTypes(types => types.filter(type => type.id !== id));
+    static #onAddType(event, target) {
+        const { part } = target.dataset;
+        this.#change(addTo(this.layout, part, { id: newId(), ...NEW_TYPES[part] }));
     }
 }
 
 export function initAreaLayout() {
     Hooks.once("setup", () => foundry.applications.handlebars.loadTemplates([TEMPLATE]));
     const app = () => foundry.applications.instances.get(AreaLayoutApp.DEFAULT_OPTIONS.id);
-    registerRoomTypes(() => app()?.render());
     initPlacing();
     initLaser(() => app()?.drawLasers());
+    initShowPlayers(view => (app() ?? new AreaLayoutApp()).present(view));
     Hooks.on("createJournalEntry", entry => { if (isLayout(entry)) app()?.render(); });
     Hooks.on("updateJournalEntry", entry => { if (isLayout(entry)) app()?.refresh(entry); });
     Hooks.on("deleteJournalEntry", entry => { if (isLayout(entry)) app()?.render(); });

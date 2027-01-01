@@ -39,7 +39,7 @@ The module:
   items and vehicles by price, rarity, type and sub-category with a rarity guide, buys them with a character's credits and sells what the character owns, see [docs/market.md](docs/market.md); makes
   weapons, armour, gear and attachments with properties and icons, priced from a GM-editable price table, see
   [docs/item-maker.md](docs/item-maker.md); and makes vehicles, see [docs/vehicle-maker.md](docs/vehicle-maker.md)), **Layouts** (plans and 3D views of stations and buildings, with a shared laser pointer;
-  GMs draw them, show rooms to players and place rooms in a scene; see [docs/area-layout.md](docs/area-layout.md)),
+  GMs draw them, show them to players and place rooms in a scene; see [docs/area-layout.md](docs/area-layout.md)),
   **UI Performance** (frame rate,
   slow code by module, graphs and loaded assets, with reports to the GM) and, for GMs, **XP
   Management** (add, reduce or set player characters' XP with a logged reason, adjust available XP, read their XP logs),

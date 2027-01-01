@@ -1,34 +1,12 @@
+import { NAME_MAX, clamp, cleanId, int, list, text, uniqueById } from "./clean.js";
+import { normalizeLinkTypes, normalizeRoomTypes } from "./layout-types.js";
+
 export const PLAN = Object.freeze({ width: 48, height: 30 });
 export const MAX_DECKS = 12;
 export const MAX_ROOMS = 200;
-export const NAME_MAX = 60;
 const NOTES_MAX = 2000;
 const SQUARES_MAX = 60;
 const SQUARES_PER_CELL = 2;
-
-export const LINK_KINDS = Object.freeze({
-    door: { label: "Door" },
-    open: { label: "Open passage" },
-    climb: { label: "Climbable passage" },
-    mechanical: { label: "Mechanical passage" },
-    blocked: { label: "Blocked or locked" }
-});
-
-export const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
-
-function int(value, min, max, fallback = min) {
-    const number = Math.round(Number(value));
-    return Number.isFinite(number) ? clamp(number, min, max) : fallback;
-}
-
-export const text = (value, max) => (typeof value === "string" ? value.trim().slice(0, max) : "");
-export const cleanId = value => (typeof value === "string" && /^[\w-]{1,32}$/.test(value) ? value : null);
-export const list = value => (Array.isArray(value) ? value : []);
-
-export function uniqueById(entries) {
-    const seen = new Set();
-    return entries.filter(entry => entry && !seen.has(entry.id) && seen.add(entry.id));
-}
 
 function normalizeRoom(raw, deckCount) {
     const id = cleanId(raw?.id);
@@ -63,9 +41,17 @@ export function normalizeLayout(raw) {
         const pair = [link?.a, link?.b].sort().join("|");
         if (!cleanId(link?.id) || link.a === link.b || !roomIds.has(link.a) || !roomIds.has(link.b) || pairs.has(pair)) return null;
         pairs.add(pair);
-        return { id: link.id, a: link.a, b: link.b, kind: Object.hasOwn(LINK_KINDS, link.kind) ? link.kind : "door" };
+        return { id: link.id, a: link.a, b: link.b, kind: cleanId(link.kind) ?? "" };
     }));
-    return { name: text(raw?.name, NAME_MAX) || "New layout", decks, rooms, links };
+    return {
+        name: text(raw?.name, NAME_MAX) || "New layout",
+        shown: raw?.shown === true,
+        types: normalizeRoomTypes(raw?.types),
+        linkTypes: normalizeLinkTypes(raw?.linkTypes),
+        decks,
+        rooms,
+        links
+    };
 }
 
 export function squaresOf(room) {
@@ -75,12 +61,17 @@ export function squaresOf(room) {
     };
 }
 
-export function changeRoom(layout, id, changes) {
-    return normalizeLayout({ ...layout, rooms: layout.rooms.map(room => (room.id === id ? { ...room, ...changes } : room)) });
+/** `part` is one of the layout's lists with ids: "rooms", "links", "types" or "linkTypes". */
+export function addTo(layout, part, entry) {
+    return normalizeLayout({ ...layout, [part]: [...layout[part], entry] });
 }
 
-export function removeRoom(layout, id) {
-    return normalizeLayout({ ...layout, rooms: layout.rooms.filter(room => room.id !== id) });
+export function changeIn(layout, part, id, changes) {
+    return normalizeLayout({ ...layout, [part]: layout[part].map(entry => (entry.id === id ? { ...entry, ...changes } : entry)) });
+}
+
+export function removeFrom(layout, part, id) {
+    return normalizeLayout({ ...layout, [part]: layout[part].filter(entry => entry.id !== id) });
 }
 
 export function addDeck(layout) {
@@ -100,7 +91,9 @@ export function toggleLink(layout, a, b, id) {
     const joins = link => (link.a === a && link.b === b) || (link.a === b && link.b === a);
     if (layout.links.some(joins)) return normalizeLayout({ ...layout, links: layout.links.filter(link => !joins(link)) });
     const deckOf = roomId => layout.rooms.find(room => room.id === roomId)?.deck;
-    return normalizeLayout({ ...layout, links: [...layout.links, { id, a, b, kind: deckOf(a) === deckOf(b) ? "door" : "climb" }] });
+    const usual = deckOf(a) === deckOf(b) ? "door" : "climb";
+    const kind = (layout.linkTypes.find(type => type.id === usual) ?? layout.linkTypes[0])?.id;
+    return addTo(layout, "links", { id, a, b, kind });
 }
 
 export function showRooms(layout, shown) {

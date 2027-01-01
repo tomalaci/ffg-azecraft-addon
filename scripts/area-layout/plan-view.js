@@ -1,4 +1,5 @@
-import { PLAN, bounds, clamp } from "./layout-core.js";
+import { clamp } from "./clean.js";
+import { PLAN, bounds } from "./layout-core.js";
 
 const ZOOM = { min: 0.8, max: 10 };
 const MARGIN = 2;
