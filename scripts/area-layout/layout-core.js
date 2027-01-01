@@ -32,8 +32,8 @@ function normalizeRoom(raw, deckCount) {
 }
 
 export function normalizeLayout(raw) {
-    const decks = list(raw?.decks).slice(0, MAX_DECKS).map((deck, index) => ({ name: text(deck?.name, NAME_MAX) || `Deck ${index + 1}` }));
-    if (!decks.length) decks.push({ name: "Main deck" });
+    const decks = list(raw?.decks).slice(0, MAX_DECKS).map((deck, index) => ({ name: text(deck?.name, NAME_MAX) || `Layer ${index + 1}` }));
+    if (!decks.length) decks.push({ name: "Main layer" });
     const rooms = uniqueById(list(raw?.rooms).map(room => normalizeRoom(room, decks.length))).slice(0, MAX_ROOMS);
     const roomIds = new Set(rooms.map(room => room.id));
     const pairs = new Set();
@@ -75,7 +75,7 @@ export function removeFrom(layout, part, id) {
 }
 
 export function addDeck(layout) {
-    return normalizeLayout({ ...layout, decks: [...layout.decks, { name: `Deck ${layout.decks.length + 1}` }] });
+    return normalizeLayout({ ...layout, decks: [...layout.decks, { name: `Layer ${layout.decks.length + 1}` }] });
 }
 
 export function removeDeck(layout, index) {

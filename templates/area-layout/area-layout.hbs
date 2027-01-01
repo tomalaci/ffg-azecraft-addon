@@ -27,17 +27,17 @@
                 <input type="text" name="layoutName" value="{{layout.name}}" maxlength="60" aria-label="Layout name">
             </section>
             <section>
-                <h3>Decks</h3>
+                <h3>Layers</h3>
                 <ul>
                     {{#each setup.decks as |d|}}
                     <li>
-                        <input type="text" name="deckName.{{d.index}}" data-deck-name="{{d.index}}" value="{{d.name}}" maxlength="60" aria-label="Deck name">
+                        <input type="text" name="deckName.{{d.index}}" data-deck-name="{{d.index}}" value="{{d.name}}" maxlength="60" aria-label="Layer name">
                         <small>{{d.uses}}</small>
-                        {{#if @root.editing}}{{#if @root.setup.manyDecks}}<button type="button" data-action="removeDeck" data-deck="{{d.index}}" aria-label="Delete {{d.name}} and its rooms" data-tooltip="Deletes the deck and its rooms"><i class="fa-solid fa-trash" inert></i></button>{{/if}}{{/if}}
+                        {{#if @root.editing}}{{#if @root.setup.manyDecks}}<button type="button" data-action="removeDeck" data-deck="{{d.index}}" aria-label="Delete {{d.name}} and its rooms" data-tooltip="Deletes the layer and its rooms"><i class="fa-solid fa-trash" inert></i></button>{{/if}}{{/if}}
                     </li>
                     {{/each}}
                 </ul>
-                {{#if (and editing setup.canAddDeck)}}<button type="button" data-action="addDeck"><i class="fa-solid fa-plus" inert></i> Add deck on top</button>{{/if}}
+                {{#if (and editing setup.canAddDeck)}}<button type="button" data-action="addDeck"><i class="fa-solid fa-plus" inert></i> Add layer on top</button>{{/if}}
             </section>
             <section>
                 <h3>Room types</h3>
@@ -91,20 +91,20 @@
                     <button type="button" data-action="zoom" data-zoom="in" aria-label="Zoom in"><i class="fa-solid fa-magnifying-glass-plus" inert></i></button>
                     <button type="button" data-action="fitView"><i class="fa-solid fa-expand" inert></i> {{#if onPlan}}Fit{{else}}Reset view{{/if}}</button>
                 </div>
-                {{#if onBox}}<label class="azal-spread">Space between decks <input type="range" name="spread" min="0.85" max="5" step="0.05" value="{{spread}}"></label>{{/if}}
+                {{#if onBox}}<label class="azal-spread">Space between layers <input type="range" name="spread" min="0.85" max="5" step="0.05" value="{{spread}}"></label>{{/if}}
                 {{#if isGM}}<button type="button" data-action="showPlayers" class="azal-push" data-tooltip="Opens this layout in this view for all players. Shows the layout to them if it is hidden."><i class="fa-solid fa-users-viewfinder" inert></i> Show to players</button>{{/if}}
             </div>
-            <svg data-azal-view data-tool="{{tool}}" tabindex="0" aria-label="{{#if onPlan}}Plan of the deck{{else}}3D view{{/if}}"></svg>
+            <svg data-azal-view data-tool="{{tool}}" tabindex="0" aria-label="{{#if onPlan}}Plan of the layer{{else}}3D view{{/if}}"></svg>
             <div class="azal-elsewhere" data-azal-elsewhere></div>
             <p class="azal-hint">{{hint}}{{#if isGM}} Faded rooms are hidden from players.{{/if}}</p>
         </section>
 
         <aside class="azal-side">
-            <h3>Decks</h3>
+            <h3>Layers</h3>
             <ul class="azal-decks">
                 {{#each decks as |d|}}
                 <li>
-                    {{#if @root.onBox}}<input type="checkbox" name="deckDrawn" data-deck="{{d.index}}" {{#if d.drawn}}checked{{/if}} aria-label="Draw {{d.name}}" data-tooltip="Draw this deck">{{/if}}
+                    {{#if @root.onBox}}<input type="checkbox" name="deckDrawn" data-deck="{{d.index}}" {{#if d.drawn}}checked{{/if}} aria-label="Draw {{d.name}}" data-tooltip="Draw this layer">{{/if}}
                     <button type="button" data-action="showDeck" data-deck="{{d.index}}" aria-pressed="{{d.active}}" class="{{#if d.active}}azal-on{{/if}}">{{d.name}}</button>
                 </li>
                 {{/each}}
@@ -118,8 +118,8 @@
             <label>Name <input type="text" name="name" data-room value="{{room.name}}" maxlength="60"></label>
             <label>Type <select name="type" data-room>{{#each room.types as |t|}}<option value="{{t.value}}" {{#if t.selected}}selected{{/if}}>{{t.label}}</option>{{/each}}</select></label>
             <div class="azal-row">
-                <label>Deck <select name="deck" data-room>{{#each room.decks as |d|}}<option value="{{d.value}}" {{#if d.selected}}selected{{/if}}>{{d.label}}</option>{{/each}}</select></label>
-                <label>Decks tall <input type="number" name="span" data-room min="1" max="{{room.maxSpan}}" value="{{room.span}}"></label>
+                <label>Layer <select name="deck" data-room>{{#each room.decks as |d|}}<option value="{{d.value}}" {{#if d.selected}}selected{{/if}}>{{d.label}}</option>{{/each}}</select></label>
+                <label>Layers tall <input type="number" name="span" data-room min="1" max="{{room.maxSpan}}" value="{{room.span}}"></label>
             </div>
             <label>Notes (only for GMs) <textarea name="notes" data-room rows="4" maxlength="2000">{{room.notes}}</textarea></label>
             {{else}}
