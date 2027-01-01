@@ -26,6 +26,7 @@ import { initFog } from "./scripts/fog/fog.js";
 import { initRangeBands } from "./scripts/range-bands/range-bands.js";
 import { initHealthEstimate } from "./scripts/health-estimate/health-estimate.js";
 import { initPreciseDrawing } from "./scripts/precise-drawing/precise-drawing.js";
+import { AreaLayoutApp, initAreaLayout } from "./scripts/area-layout/layout-app.js";
 
 Hooks.once("init", () => {
     console.log("Azecraft Addon | Init");
@@ -130,6 +131,21 @@ Hooks.once("init", () => {
         onClick: async () => {
             if (!game.user.isGM) return;
             await DesireTrackerApp.toggle();
+            refreshToolbar();
+        }
+    });
+    initAreaLayout();
+    registerToolbarButton({
+        id: "area-layout",
+        order: 37,
+        gmOnly: true,
+        label: "Layouts",
+        icon: "fa-solid fa-cubes",
+        tooltip: "Plan a station, ship or building deck by deck, see it in 3D and place its rooms in a scene",
+        isActive: () => Boolean(foundry.applications.instances.get("azecraft-area-layout")),
+        onClick: async () => {
+            if (!game.user.isGM) return;
+            await AreaLayoutApp.toggle();
             refreshToolbar();
         }
     });
