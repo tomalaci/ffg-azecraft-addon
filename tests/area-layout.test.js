@@ -277,7 +277,8 @@ test("a covered scene is drawn a few times a second, rarely while the layout is 
     t.mock.method(performance, "now", () => now);
     const ticker = { started: true, autoStart: true, minFPS: 10, drawn: 0, start() { this.started = true; }, stop() { this.started = false; }, update() { this.drawn++; } };
     globalThis.canvas = { app: { ticker } };
-    globalThis.document = { hidden: false };
+    const classes = new Set();
+    globalThis.document = { hidden: false, body: { classList: { add: name => classes.add(name), remove: name => classes.delete(name) } } };
     t.after(() => { delete globalThis.canvas; delete globalThis.document; });
     const state = { covered: true, busy: false };
     const scene = new CoveredScene({ isCovered: () => state.covered, isBusy: () => state.busy });
@@ -288,7 +289,7 @@ test("a covered scene is drawn a few times a second, rarely while the layout is 
     };
     scene.start();
     assert.equal(drawnIn(2), 8);
-    assert.deepEqual([ticker.started, ticker.autoStart], [false, false]);
+    assert.deepEqual([ticker.started, ticker.autoStart, classes.size], [false, false, 1]);
     state.busy = true;
     assert.equal(drawnIn(4), 2);
     state.covered = false;
@@ -297,5 +298,5 @@ test("a covered scene is drawn a few times a second, rarely while the layout is 
     state.covered = true;
     drawnIn(1);
     scene.stop();
-    assert.equal(ticker.started, true);
+    assert.deepEqual([ticker.started, classes.size], [true, 0]);
 });

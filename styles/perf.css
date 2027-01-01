@@ -189,3 +189,11 @@ body.azecraft-lite .azcs .sheet-header .profile-img,
 body.azecraft-lite .azcs .characteristic {
     box-shadow: inset 0 0 0 1px rgba(116, 200, 255, 0.22) !important;
 }
+
+body.azecraft-still #azecraft-mission-dashboard *,
+body.azecraft-still #azecraft-mission-dashboard *::before,
+body.azecraft-still #azecraft-mission-dashboard *::after,
+body.azecraft-still #pause,
+body.azecraft-still #pause * {
+    animation-play-state: paused !important;
+}

@@ -1,6 +1,7 @@
 const CHECK_EVERY = 250;
 const LONGEST_PAUSE = 2000;
 const SLOWEST_FPS = 1;
+const STILL_CLASS = "azecraft-still";
 
 /** Without a GPU, one frame of the scene can take longer than everything else on the page together. */
 export class CoveredScene {
@@ -41,6 +42,7 @@ export class CoveredScene {
         ticker.autoStart = false;
         ticker.minFPS = SLOWEST_FPS;
         ticker.stop();
+        document.body.classList.add(STILL_CLASS);
     }
 
     #release() {
@@ -49,5 +51,6 @@ export class CoveredScene {
         this.#held = null;
         Object.assign(ticker, { autoStart, minFPS });
         ticker.start();
+        document.body.classList.remove(STILL_CLASS);
     }
 }
