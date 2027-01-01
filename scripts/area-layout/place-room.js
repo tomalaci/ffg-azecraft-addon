@@ -33,10 +33,10 @@ export async function removePlacedRoom(layoutId, roomId, scene = canvas.scene) {
     if (drawings.length) await scene.deleteEmbeddedDocuments("Drawing", drawings.map(drawing => drawing.id));
 }
 
-async function placeRoom(scene, layoutId, plan, { x, y, size }) {
+async function placeRoom(scene, layoutId, plan, { x, y, size }, color) {
     await removePlacedRoom(layoutId, plan.room.id, scene);
     const doors = placedDoors(scene, layoutId);
-    const { drawing, walls, shared } = placementData(plan, { x, y, size, layoutId }, doors);
+    const { drawing, walls, shared } = placementData(plan, { x, y, size, layoutId, color }, doors);
     await scene.createEmbeddedDocuments("Drawing", [drawing]);
     await scene.createEmbeddedDocuments("Wall", walls);
     const joined = doors.filter(door => shared.includes(door.link));
@@ -60,7 +60,7 @@ function drawPreview(graphics, plan, { x, y, size }) {
 
 let cancelPlacing = null;
 
-export function pickPlace(layout, layoutId, roomId) {
+export function pickPlace(layout, layoutId, roomId, color) {
     cancelPlacing?.();
     const scene = canvas.scene;
     const plan = roomPlan(layout, roomId);
@@ -96,7 +96,7 @@ export function pickPlace(layout, layoutId, roomId) {
             swallow(event);
             if (event.button === 2) return finish();
             const origin = originAt(event);
-            finish(placeRoom(scene, layoutId, plan, origin));
+            finish(placeRoom(scene, layoutId, plan, origin, color));
         });
         on(window, "keydown", event => {
             if (event.key !== "Escape") return;

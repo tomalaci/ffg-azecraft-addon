@@ -1,43 +1,31 @@
 export const PLAN = Object.freeze({ width: 48, height: 30 });
 export const MAX_DECKS = 12;
 export const MAX_ROOMS = 200;
-const NAME_MAX = 60;
+export const NAME_MAX = 60;
 const NOTES_MAX = 2000;
 const SQUARES_MAX = 60;
 const SQUARES_PER_CELL = 2;
 
-export const ROOM_TYPES = Object.freeze({
-    general: { label: "General", color: "#8aa4b8" },
-    corridor: { label: "Corridor", color: "#5f7486" },
-    dock: { label: "Dock", color: "#4fb3ff" },
-    living: { label: "Living", color: "#6fd08c" },
-    medical: { label: "Medical", color: "#5fe0d8" },
-    command: { label: "Command", color: "#ffc857" },
-    works: { label: "Works", color: "#ff9d42" },
-    lab: { label: "Lab", color: "#b48cff" },
-    danger: { label: "Danger", color: "#ff5d5d" }
-});
-
 export const LINK_KINDS = Object.freeze({
     door: { label: "Door" },
     open: { label: "Open passage" },
-    lift: { label: "Lift or ladder" },
-    tram: { label: "Tram" },
+    climb: { label: "Climbable passage" },
+    mechanical: { label: "Mechanical passage" },
     blocked: { label: "Blocked or locked" }
 });
 
-const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+export const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
 function int(value, min, max, fallback = min) {
     const number = Math.round(Number(value));
     return Number.isFinite(number) ? clamp(number, min, max) : fallback;
 }
 
-const text = (value, max) => (typeof value === "string" ? value.trim().slice(0, max) : "");
-const cleanId = value => (typeof value === "string" && /^[\w-]{1,32}$/.test(value) ? value : null);
-const list = value => (Array.isArray(value) ? value : []);
+export const text = (value, max) => (typeof value === "string" ? value.trim().slice(0, max) : "");
+export const cleanId = value => (typeof value === "string" && /^[\w-]{1,32}$/.test(value) ? value : null);
+export const list = value => (Array.isArray(value) ? value : []);
 
-function uniqueById(entries) {
+export function uniqueById(entries) {
     const seen = new Set();
     return entries.filter(entry => entry && !seen.has(entry.id) && seen.add(entry.id));
 }
@@ -51,7 +39,8 @@ function normalizeRoom(raw, deckCount) {
     return {
         id,
         name: text(raw.name, NAME_MAX) || "Room",
-        type: Object.hasOwn(ROOM_TYPES, raw.type) ? raw.type : "general",
+        type: cleanId(raw.type) ?? "",
+        shown: raw.shown === true,
         deck,
         span: int(raw.span, 1, deckCount - deck),
         x: int(raw.x, 0, PLAN.width - w),
@@ -111,7 +100,36 @@ export function toggleLink(layout, a, b, id) {
     const joins = link => (link.a === a && link.b === b) || (link.a === b && link.b === a);
     if (layout.links.some(joins)) return normalizeLayout({ ...layout, links: layout.links.filter(link => !joins(link)) });
     const deckOf = roomId => layout.rooms.find(room => room.id === roomId)?.deck;
-    return normalizeLayout({ ...layout, links: [...layout.links, { id, a, b, kind: deckOf(a) === deckOf(b) ? "door" : "lift" }] });
+    return normalizeLayout({ ...layout, links: [...layout.links, { id, a, b, kind: deckOf(a) === deckOf(b) ? "door" : "climb" }] });
+}
+
+export function showRooms(layout, shown) {
+    return { ...layout, rooms: layout.rooms.map(room => ({ ...room, shown })) };
+}
+
+/** What players may see: rooms the GM has shown, without notes, and no names of decks that hold none of them. */
+export function playerLayout(layout) {
+    const rooms = layout.rooms.filter(room => room.shown).map(room => ({ ...room, notes: "" }));
+    const ids = new Set(rooms.map(room => room.id));
+    return {
+        ...layout,
+        decks: layout.decks.map((deck, index) => (rooms.some(room => isOnDeck(room, index)) ? deck : { name: "", unseen: true })),
+        rooms,
+        links: layout.links.filter(link => ids.has(link.a) && ids.has(link.b))
+    };
+}
+
+export const roomAt = (layout, deck, { x, y }) => layout.rooms.findLast(room => isOnDeck(room, deck) && x >= room.x && x <= room.x + room.w && y >= room.y && y <= room.y + room.h);
+
+export function bounds(layout) {
+    const { rooms } = layout;
+    if (!rooms.length) return { left: 0, top: 0, right: PLAN.width, bottom: PLAN.height };
+    return {
+        left: Math.min(...rooms.map(room => room.x)),
+        top: Math.min(...rooms.map(room => room.y)),
+        right: Math.max(...rooms.map(room => room.x + room.w)),
+        bottom: Math.max(...rooms.map(room => room.y + room.h))
+    };
 }
 
 export function linksOf(layout, roomId) {

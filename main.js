@@ -138,13 +138,11 @@ Hooks.once("init", () => {
     registerToolbarButton({
         id: "area-layout",
         order: 37,
-        gmOnly: true,
         label: "Layouts",
         icon: "fa-solid fa-cubes",
-        tooltip: "Plan a station, ship or building deck by deck, see it in 3D and place its rooms in a scene",
+        tooltip: "See the plan and 3D view of stations, ships and buildings, and point things out to each other",
         isActive: () => Boolean(foundry.applications.instances.get("azecraft-area-layout")),
         onClick: async () => {
-            if (!game.user.isGM) return;
             await AreaLayoutApp.toggle();
             refreshToolbar();
         }

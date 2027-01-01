@@ -1,4 +1,4 @@
-import { ROOM_TYPES, linksOf, squaresOf } from "./layout-core.js";
+import { linksOf, squaresOf } from "./layout-core.js";
 
 export const MODULE_ID = "ffg-azecraft-addon";
 export const PLACED_FLAG = "areaLayout";
@@ -78,12 +78,11 @@ export function snapToDoors(plan, origin, size, placedDoors) {
     return { x: origin.x + nearest.x, y: origin.y + nearest.y };
 }
 
-export function placementData(plan, { x, y, size, layoutId }, placedDoors = []) {
+export function placementData(plan, { x, y, size, layoutId, color }, placedDoors = []) {
     const at = { x, y, size };
     const flags = (more = {}) => ({ [MODULE_ID]: { [PLACED_FLAG]: { layout: layoutId, rooms: [plan.room.id], ...more } } });
     const isShared = door => placedDoors.some(placed => placed.link === door.link && placed.c.join() === doorSegment(plan, door, at).join());
     const border = Math.max(4, Math.round(size / 12));
-    const color = ROOM_TYPES[plan.room.type].color;
     return {
         drawing: {
             x, y,

@@ -29,18 +29,22 @@
     flex: none;
     flex-wrap: wrap;
     align-items: end;
-    gap: 6px;
+    gap: 6px 10px;
 }
 
-.azal-bar select,
-.azal-bar input { flex: 0 1 220px; width: auto; }
+.azal-tabs, .azal-group { display: flex; gap: 3px; }
+.azal .azal-edit { margin-left: auto; }
+.azal-spread { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.azal-spread input { width: 130px; }
+
+.azal-bar select { flex: 0 1 220px; width: auto; }
 
 .azal-row > * { flex: 1; min-width: 0; }
 
 .azal-main {
     display: grid;
     flex: 1;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 270px;
+    grid-template-columns: minmax(0, 1fr) 270px;
     gap: 12px;
     min-height: 0;
 }
@@ -74,8 +78,6 @@
     font-size: 12px;
 }
 
-.azal-hint label { display: flex; align-items: center; gap: 6px; }
-.azal-hint input[type="range"] { width: 110px; }
 
 .azal-side {
     display: flex;
@@ -106,25 +108,40 @@
 .azal-decks li > :last-child { flex: 1; min-width: 0; }
 .azal-decks input[type="checkbox"] { flex: none; margin: 0; }
 .azal-decks button, .azal-links button { justify-content: start; }
-.azal-decks--on { box-shadow: -3px 0 0 #ff9d42; }
-.azal-links button:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.azal-links select { flex: 0 0 125px; }
+.azal-links button:first-child { flex: 1; min-width: 0; }
+.azal-links span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.azal-links select { flex: 0 0 112px; }
 .azal-links button:last-child { flex: none; }
 
-.azal-on, .azal-main-action { border-color: #ff9d42; color: #ffd2a8; }
+.azal button.azal-on { border-color: #ff9d42; background: rgba(255, 157, 66, 0.18); color: #ffd2a8; }
+.azal-facts, .azal-notes { margin: 0; font-size: 13px; }
+.azal-notes { white-space: pre-wrap; }
+.azal-links small { flex: none; color: #a9c0d0; }
+.azal-elsewhere { display: flex; flex-wrap: wrap; gap: 4px; }
+
+.azal-types { display: flex; flex-direction: column; gap: 8px; align-items: start; min-height: 0; overflow-y: auto; }
+.azal-types ul { display: flex; flex-direction: column; gap: 4px; width: min(460px, 100%); margin: 0; padding: 0; list-style: none; }
+.azal-types li { display: flex; align-items: center; gap: 6px; margin: 0; }
+.azal-types input[type="color"] { flex: 0 0 48px; height: 32px; padding: 2px; }
+.azal-types input[type="text"] { flex: 1; }
+.azal-types li button { flex: none; }
 .azal-empty { margin: auto; }
 
-.azal-sheet { cursor: crosshair; }
+[data-azal-view][data-tool="move"] { cursor: grab; }
+[data-azal-view][data-tool="laser"], [data-azal-view][data-tool="laser"] * { cursor: none; }
+[data-azal-view][data-tool="rooms"] { cursor: crosshair; }
+[data-azal-view][data-tool="rooms"] .azal-room { cursor: move; }
+[data-azal-view][data-tool="move"] :is(.azal-room, .azal-box), [data-azal-view] .azal-target { cursor: pointer; }
+.azal-sheet { stroke: rgba(116, 200, 255, 0.3); stroke-width: 0.06; }
 #azal-grid path { fill: none; stroke: rgba(116, 200, 255, 0.14); stroke-width: 0.04; }
 .azal-below { fill: none; stroke: rgba(169, 192, 208, 0.45); stroke-width: 0.06; stroke-dasharray: 0.3 0.25; pointer-events: none; }
 .azal-draft { fill: rgba(255, 157, 66, 0.2); stroke: #ff9d42; stroke-width: 0.1; pointer-events: none; }
 
-.azal-room { cursor: move; }
 .azal-room > rect { fill: color-mix(in srgb, var(--c) 35%, #0a1420); stroke: var(--c); stroke-width: 0.1; }
-.azal-room--on > rect { stroke: #fff; stroke-width: 0.16; }
-.azal-room--overlap > rect { stroke: #ff5d5d; stroke-dasharray: 0.4 0.2; }
+.azal-unshown > rect { fill-opacity: 0.35; stroke-opacity: 0.6; }
+.azal-on-room > rect { stroke: #fff; stroke-width: 0.16; }
+.azal-overlap > rect { stroke: #ff5d5d; stroke-dasharray: 0.4 0.2; }
 .azal-room > rect.azal-handle { fill: #fff; stroke: none; cursor: nwse-resize; }
-.azal-room--target { cursor: pointer; }
 
 .azal-pane svg text {
     fill: #eef6fb;
@@ -135,19 +152,22 @@
 
 .azal-link { stroke: #eef6fb; stroke-width: 0.12; stroke-linecap: round; opacity: 0.75; pointer-events: none; }
 .azal-link--open { stroke-dasharray: 0.01 0.35; }
-.azal-link--lift { stroke: #72d4ff; }
-.azal-link--tram { stroke: #ffc857; stroke-width: 0.25; }
+.azal-link--climb { stroke: #72d4ff; }
+.azal-link--mechanical { stroke: #ffc857; stroke-width: 0.25; }
 .azal-link--blocked { stroke: #ff5d5d; stroke-dasharray: 0.4 0.3; }
 
 .azal-deck polygon { fill: none; stroke: rgba(116, 200, 255, 0.28); stroke-width: 0.05; pointer-events: none; }
 .azal-pane svg .azal-deck text { fill: #72d4ff; text-anchor: start; }
 .azal-deck--on polygon { stroke: #ff9d42; }
 .azal-pane svg .azal-deck--on text { fill: #ff9d42; }
-[data-azal-box] { cursor: grab; }
-.azal-box { cursor: pointer; }
 .azal-box polygon { stroke: color-mix(in srgb, var(--c) 80%, #fff); stroke-width: 0.06; stroke-linejoin: round; fill-opacity: 0.88; }
 .azal-face--top { fill: color-mix(in srgb, var(--c) 60%, #0a1420); }
 .azal-face--x { fill: color-mix(in srgb, var(--c) 40%, #0a1420); }
 .azal-face--y { fill: color-mix(in srgb, var(--c) 28%, #0a1420); }
-.azal-box--on polygon { stroke: #fff; stroke-width: 0.14; }
-.azal-pane svg .azal-label { stroke: #050d16; stroke-width: 0.2; paint-order: stroke; }
+.azal-unshown polygon { fill-opacity: 0.3; stroke-opacity: 0.55; }
+.azal-on-room polygon { stroke: #fff; stroke-width: 0.14; }
+.azal-pane svg .azal-label { stroke: #050d16; stroke-width: 0.2em; paint-order: stroke; }
+
+.azal-laser { fill: var(--p); pointer-events: none; }
+.azal-laser-glow { opacity: 0.3; }
+.azal-pane svg .azal-laser text { fill: #fff; stroke: #050d16; stroke-width: 0.15em; paint-order: stroke; text-anchor: start; }

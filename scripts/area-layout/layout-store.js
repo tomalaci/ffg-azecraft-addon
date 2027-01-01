@@ -1,4 +1,4 @@
-import { normalizeLayout } from "./layout-core.js";
+import { normalizeLayout, playerLayout } from "./layout-core.js";
 
 const MODULE_ID = "ffg-azecraft-addon";
 const LAYOUT_FLAG = "areaLayout";
@@ -7,12 +7,13 @@ const FOLDER_NAME = "Area Layouts";
 
 export const isLayout = entry => Boolean(entry?.getFlag(MODULE_ID, LAYOUT_FLAG));
 
-export function layouts() {
-    return game.journal.filter(entry => entry.isOwner && isLayout(entry)).sort((a, b) => a.name.localeCompare(b.name));
+export function readLayout(entry) {
+    const layout = normalizeLayout({ ...entry.getFlag(MODULE_ID, LAYOUT_FLAG), name: entry.name });
+    return game.user.isGM ? layout : playerLayout(layout);
 }
 
-export function readLayout(entry) {
-    return normalizeLayout({ ...entry.getFlag(MODULE_ID, LAYOUT_FLAG), name: entry.name });
+export function layouts() {
+    return game.journal.filter(entry => isLayout(entry) && (game.user.isGM || readLayout(entry).rooms.length)).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 async function layoutFolder() {

@@ -1,3 +1,5 @@
+import { bounds, clamp } from "./layout-core.js";
+
 const ROOM_HEIGHT = 1.6;
 const DECK_HEIGHT = 2;
 
@@ -53,35 +55,87 @@ function facesOf({ min, max }, { yaw }) {
 
 const middle = ({ min, max }) => min.map((value, axis) => (value + max[axis]) / 2);
 
-export function boxScene(layout, { yaw, pitch, spread = 1, hidden = new Set() }) {
-    const rooms = layout.rooms.filter(room => Array.from({ length: room.span }, (_, i) => room.deck + i).some(deck => !hidden.has(deck)));
-    const all = layout.rooms.length ? layout.rooms : [{ x: 0, y: 0, w: 10, h: 10, deck: 0, span: 1 }];
-    const left = Math.min(...all.map(r => r.x));
-    const right = Math.max(...all.map(r => r.x + r.w));
-    const top = Math.min(...all.map(r => r.y));
-    const bottom = Math.max(...all.map(r => r.y + r.h));
+function stage(layout, { yaw, pitch, spread = 1 }) {
+    const { left, top, right, bottom } = bounds(layout);
     const center = [(left + right) / 2, (top + bottom) / 2];
-    const height = (layout.decks.length - 1) * DECK_HEIGHT * spread + ROOM_HEIGHT;
-
+    const level = DECK_HEIGHT * spread;
+    const seen = layout.decks.flatMap((deck, index) => (deck.unseen ? [] : [index]));
+    const floor = (seen[0] ?? 0) * level;
+    const ceiling = (seen.at(-1) ?? 0) * level + ROOM_HEIGHT;
+    const lift = (floor + ceiling) / 2;
     const turn = makeProjection({ yaw, pitch });
-    const project = ([x, y, z]) => turn([x, y, z - height / 2]);
-    const boxes = new Map(rooms.map(room => [room.id, boxOf(room, spread, center)]));
-    const frame = z => [[left, top], [right, top], [right, bottom], [left, bottom]].map(([x, y]) => project([x - center[0], y - center[1], z]));
+    const project = ([x, y, z]) => turn([x, y, z - lift]);
+    return {
+        center, level, lift, floor, ceiling, project,
+        boxOf: room => boxOf(room, spread, center),
+        frame: z => [[left, top], [right, top], [right, bottom], [left, bottom]].map(([x, y]) => project([x - center[0], y - center[1], z]))
+    };
+}
 
-    const outline = [...frame(0), ...frame(height)];
+export function boxScene(layout, view) {
+    const { hidden = new Set() } = view;
+    const { level, floor, ceiling, project, boxOf: box, frame } = stage(layout, view);
+    const rooms = layout.rooms.filter(room => Array.from({ length: room.span }, (_, i) => room.deck + i).some(deck => !hidden.has(deck)));
+    const boxes = new Map(rooms.map(room => [room.id, box(room)]));
+    const outline = [...frame(floor), ...frame(ceiling)];
     const reach = axis => Math.max(...outline.map(point => Math.abs(point[axis]))) + 1;
 
     return {
         reach: [reach(0), reach(1)],
-        decks: layout.decks.map((deck, index) => ({ index, name: deck.name, corners: frame(index * DECK_HEIGHT * spread) })).filter(deck => !hidden.has(deck.index)),
-        boxes: backToFront([...boxes.values()], { yaw, pitch }).map(box => ({
-            id: box.room.id,
-            type: box.room.type,
-            name: box.room.name,
-            faces: facesOf(box, { yaw }).map(face => ({ side: face.side, points: face.corners.map(project) })),
-            label: project([(box.min[0] + box.max[0]) / 2, (box.min[1] + box.max[1]) / 2, box.max[2]])
+        decks: layout.decks.map((deck, index) => ({ ...deck, index, corners: frame(index * level) })).filter(deck => !deck.unseen && !hidden.has(deck.index)),
+        boxes: backToFront([...boxes.values()], view).map(({ room, min, max }) => ({
+            room,
+            faces: facesOf({ min, max }, view).map(face => ({ side: face.side, points: face.corners.map(project) })),
+            label: project([(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, max[2]])
         })),
         links: layout.links.filter(link => boxes.has(link.a) && boxes.has(link.b))
             .map(link => ({ id: link.id, kind: link.kind, from: project(middle(boxes.get(link.a))), to: project(middle(boxes.get(link.b))) }))
     };
+}
+
+function onFace({ min, max }, side, [u, v], { yaw, pitch }, lift) {
+    const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];
+    const [tilt, rise] = [Math.sin(pitch), Math.cos(pitch)];
+    const heightAt = (x, y) => ((x * sin + y * cos) * tilt - v) / rise + lift;
+    if (side === "x") {
+        const x = sin > 0 ? max[0] : min[0];
+        const y = (x * cos - u) / sin;
+        return [x, y, heightAt(x, y)];
+    }
+    if (side === "y") {
+        const y = cos > 0 ? max[1] : min[1];
+        const x = (u + y * sin) / cos;
+        return [x, y, heightAt(x, y)];
+    }
+    const depth = (v + (max[2] - lift) * rise) / tilt;
+    return [u * cos + depth * sin, depth * cos - u * sin, max[2]];
+}
+
+/**
+ * A pointer is a place in the layout, not on the screen, so that it can be drawn in either view from any angle:
+ * plan coordinates, a deck, and the room it touches with how far up that room (0 to 1).
+ */
+export function pointerInBox(layout, view, { point, roomId, side, deck }) {
+    const { center, level, lift, boxOf: box } = stage(layout, view);
+    const room = layout.rooms.find(r => r.id === roomId);
+    if (!room) {
+        const floor = { min: [0, 0, 0], max: [0, 0, deck * level] };
+        const [x, y] = onFace(floor, "top", point, view, lift);
+        return { x: x + center[0], y: y + center[1], deck, room: null, rise: 0 };
+    }
+    const { min, max } = box(room);
+    const [x, y, z] = onFace({ min, max }, side, point, view, lift);
+    const rise = clamp((z - min[2]) / (max[2] - min[2]), 0, 1);
+    return { x: x + center[0], y: y + center[1], deck: room.deck + Math.min(room.span - 1, Math.floor(rise * room.span)), room: room.id, rise };
+}
+
+export function pointerOnPlan(layout, deck, { x, y }, room) {
+    return { x, y, deck, room: room?.id ?? null, rise: room ? (deck - room.deck + 1) / room.span : 0 };
+}
+
+export function projectPointer(layout, view, { x, y, deck, room: roomId, rise }) {
+    const { center, level, project, boxOf: box } = stage(layout, view);
+    const room = layout.rooms.find(r => r.id === roomId);
+    const { min, max } = room ? box(room) : { min: [0, 0, deck * level], max: [0, 0, deck * level] };
+    return project([x - center[0], y - center[1], min[2] + (max[2] - min[2]) * rise]);
 }

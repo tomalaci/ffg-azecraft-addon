@@ -38,12 +38,13 @@ The module:
   *Shared Content* journal folder; see [docs/sharing.md](docs/sharing.md)), **Market** (everyone browses the world's
   items and vehicles by price, rarity, type and sub-category with a rarity guide, buys them with a character's credits and sells what the character owns, see [docs/market.md](docs/market.md); makes
   weapons, armour, gear and attachments with properties and icons, priced from a GM-editable price table, see
-  [docs/item-maker.md](docs/item-maker.md); and makes vehicles, see [docs/vehicle-maker.md](docs/vehicle-maker.md)), **UI Performance** (frame rate,
+  [docs/item-maker.md](docs/item-maker.md); and makes vehicles, see [docs/vehicle-maker.md](docs/vehicle-maker.md)), **Layouts** (plans and 3D views of stations and buildings, with a shared laser pointer;
+  GMs draw them, show rooms to players and place rooms in a scene; see [docs/area-layout.md](docs/area-layout.md)),
+  **UI Performance** (frame rate,
   slow code by module, graphs and loaded assets, with reports to the GM) and, for GMs, **XP
   Management** (add, reduce or set player characters' XP with a logged reason, adjust available XP, read their XP logs),
   **Desires** (mark the squad's Desires fulfilled each session, with notes and a history; see
-  [docs/desire-tracker.md](docs/desire-tracker.md)), **Layouts** (plan a station or building deck by deck, see it in 3D and place its
-  rooms in a scene with walls and doors; see [docs/area-layout.md](docs/area-layout.md)) and the **Admin Panel** (bulk art fixes, asset browser with WebP conversion and moves that relink
+  [docs/desire-tracker.md](docs/desire-tracker.md)) and the **Admin Panel** (bulk art fixes, asset browser with WebP conversion and moves that relink
   documents, large and unused files); plus a *Reduce visual effects* option. See
   [docs/performance.md](docs/performance.md), [docs/xp-management.md](docs/xp-management.md) and
   [docs/admin-panel.md](docs/admin-panel.md).
@@ -118,7 +119,7 @@ These templates remain tightly coupled to the upstream Star Wars FFG system part
 : Market window: Browse, Item Maker, Vehicle Maker, price table.
 
 `scripts/area-layout/`, `templates/area-layout/`, `styles/area-layout.css`, `assets/area-layout/`
-: The GMs' area layouts: decks, 3D view and placing rooms in a scene.
+: Area layouts: plan and 3D view, laser pointer, and placing rooms in a scene.
 
 `scripts/desires/`, `templates/desires/`, `styles/desires.css`
 : Desire Tracker.

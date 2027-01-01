@@ -1,87 +1,141 @@
 <div class="azal">
     <header class="azal-bar">
+        <nav class="azal-tabs" role="tablist">
+            {{#each tabs as |t|}}<button type="button" role="tab" aria-selected="{{t.active}}" data-action="showTab" data-tab="{{t.id}}" class="{{#if t.active}}azal-on{{/if}}"><i class="{{t.icon}}" inert></i> {{t.label}}</button>{{/each}}
+        </nav>
         {{#if layout}}
         <select name="layoutId" aria-label="Layout">{{#each layouts as |l|}}<option value="{{l.value}}" {{#if l.selected}}selected{{/if}}>{{l.label}}</option>{{/each}}</select>
-        <input type="text" name="layoutName" value="{{layout.name}}" maxlength="60" aria-label="Layout name">
         {{/if}}
+        {{#if isGM}}
         <button type="button" data-action="newLayout"><i class="fa-solid fa-plus" inert></i> New</button>
         <button type="button" data-action="importLayout"><i class="fa-solid fa-file-import" inert></i> Import</button>
         {{#if layout}}
         <button type="button" data-action="exportLayout"><i class="fa-solid fa-file-export" inert></i> Export</button>
-        <button type="button" data-action="undo" {{#unless canUndo}}disabled{{/unless}}><i class="fa-solid fa-rotate-left" inert></i> Undo</button>
-        <button type="button" data-action="deleteLayout"><i class="fa-solid fa-trash" inert></i> Delete</button>
+        <button type="button" data-action="toggleEditing" aria-pressed="{{editing}}" class="azal-edit {{#if editing}}azal-on{{/if}}"><i class="fa-solid {{#if editing}}fa-lock-open{{else}}fa-lock{{/if}}" inert></i> Edit: {{#if editing}}on{{else}}off{{/if}}</button>
+        {{/if}}
         {{/if}}
     </header>
 
-    {{#if layout}}
+    {{#if onTypes}}
+    <section class="azal-types">
+        <p class="azal-hint">Room types are shared by all layouts in this world. Changing one changes every room that uses it.</p>
+        <ul>
+            {{#each types as |t|}}
+            <li>
+                <input type="color" name="typeColor.{{t.id}}" data-type="{{t.id}}" data-field="color" value="{{t.color}}" aria-label="Colour of {{t.label}}">
+                <input type="text" name="typeLabel.{{t.id}}" data-type="{{t.id}}" data-field="label" value="{{t.label}}" maxlength="60" aria-label="Name">
+                <button type="button" data-action="removeType" data-id="{{t.id}}" aria-label="Delete {{t.label}}"><i class="fa-solid fa-trash" inert></i></button>
+            </li>
+            {{/each}}
+        </ul>
+        {{#if canAddType}}<button type="button" data-action="addType"><i class="fa-solid fa-plus" inert></i> Add room type</button>{{/if}}
+    </section>
+
+    {{else if layout}}
     <div class="azal-main">
         <section class="azal-pane">
-            <h3>Plan{{#each decks as |d|}}{{#if d.active}}: {{d.name}}{{/if}}{{/each}}</h3>
-            <svg data-azal-plan tabindex="0" viewBox="-0.1 -0.1 {{plan.width}}.2 {{plan.height}}.2" aria-label="Plan of the deck"></svg>
-            <p class="azal-hint">{{#if linking}}Click the room to link to.{{else}}Drag on empty space for a new room. Drag a room to move it, its corner to resize. Arrows move, Delete removes.{{/if}}</p>
-        </section>
-        <section class="azal-pane">
-            <h3>3D view</h3>
-            <svg data-azal-box aria-label="3D view"></svg>
-            <p class="azal-hint">Drag to turn, scroll to zoom, click a room to select it. Rooms of the chosen deck are named; point at the others.
-                <label>Space between decks <input type="range" name="spread" min="0.85" max="5" step="0.05" value="{{spread}}"></label>
-                <button type="button" data-action="resetView">Reset view</button></p>
+            <div class="azal-bar">
+                <div class="azal-group" role="group" aria-label="Tool">
+                    {{#each tools as |t|}}<button type="button" data-action="pickTool" data-tool="{{t.id}}" aria-pressed="{{t.active}}" class="{{#if t.active}}azal-on{{/if}}"><i class="{{t.icon}}" inert></i> {{t.label}}</button>{{/each}}
+                </div>
+                <div class="azal-group" role="group" aria-label="Zoom">
+                    <button type="button" data-action="zoom" data-zoom="out" aria-label="Zoom out"><i class="fa-solid fa-magnifying-glass-minus" inert></i></button>
+                    <button type="button" data-action="zoom" data-zoom="in" aria-label="Zoom in"><i class="fa-solid fa-magnifying-glass-plus" inert></i></button>
+                    <button type="button" data-action="fitView"><i class="fa-solid fa-expand" inert></i> {{#if onPlan}}Fit{{else}}Reset view{{/if}}</button>
+                </div>
+                {{#if onBox}}<label class="azal-spread">Space between decks <input type="range" name="spread" min="0.85" max="5" step="0.05" value="{{spread}}"></label>{{/if}}
+                {{#if editing}}<button type="button" data-action="undo" {{#unless canUndo}}disabled{{/unless}}><i class="fa-solid fa-rotate-left" inert></i> Undo</button>{{/if}}
+            </div>
+            <svg data-azal-view data-tool="{{tool}}" tabindex="0" aria-label="{{#if onPlan}}Plan of the deck{{else}}3D view{{/if}}"></svg>
+            <div class="azal-elsewhere" data-azal-elsewhere></div>
+            <p class="azal-hint">{{hint}}{{#if isGM}} Faded rooms are hidden from players.{{/if}}</p>
         </section>
 
         <aside class="azal-side">
+            {{#if editing}}
+            <label>Layout name <input type="text" name="layoutName" value="{{layout.name}}" maxlength="60"></label>
+            {{/if}}
             <h3>Decks</h3>
             <ul class="azal-decks">
                 {{#each decks as |d|}}
-                <li class="{{#if d.active}}azal-decks--on{{/if}}">
-                    <input type="checkbox" name="deckShown" data-deck="{{d.index}}" {{#if d.shown}}checked{{/if}} aria-label="Show {{d.name}} in 3D" data-tooltip="Show in 3D">
-                    {{#if d.active}}<input type="text" name="deckName" data-deck="{{d.index}}" value="{{d.name}}" maxlength="60" aria-label="Deck name">
-                    {{else}}<button type="button" data-action="showDeck" data-deck="{{d.index}}">{{d.name}}</button>{{/if}}
+                <li>
+                    {{#if @root.onBox}}<input type="checkbox" name="deckDrawn" data-deck="{{d.index}}" {{#if d.drawn}}checked{{/if}} aria-label="Draw {{d.name}}" data-tooltip="Draw this deck">{{/if}}
+                    {{#if (and d.active @root.editing)}}<input type="text" name="deckName" data-deck="{{d.index}}" value="{{d.name}}" maxlength="60" aria-label="Deck name">
+                    {{else}}<button type="button" data-action="showDeck" data-deck="{{d.index}}" aria-pressed="{{d.active}}" class="{{#if d.active}}azal-on{{/if}}">{{d.name}}</button>{{/if}}
                 </li>
                 {{/each}}
             </ul>
+            {{#if editing}}
             <div class="azal-row">
                 <button type="button" data-action="addDeck" data-tooltip="On top of the others"><i class="fa-solid fa-plus" inert></i> Add deck</button>
                 {{#if manyDecks}}<button type="button" data-action="removeDeck" data-tooltip="Removes the selected deck and its rooms (Undo brings it back)"><i class="fa-solid fa-trash" inert></i> Remove</button>{{/if}}
             </div>
+            {{/if}}
 
             {{#if room}}
-            <h3>Room</h3>
+            <h3>{{#if editing}}Room{{else}}{{room.name}}{{/if}}</h3>
+            {{#if isGM}}
+            <button type="button" data-action="toggleShown" aria-pressed="{{room.shown}}" class="{{#if room.shown}}azal-on{{/if}}"><i class="fa-solid {{#if room.shown}}fa-eye{{else}}fa-eye-slash{{/if}}" inert></i> {{#if room.shown}}Players see this room{{else}}Hidden from players{{/if}}</button>
+            {{/if}}
+            {{#if editing}}
             <label>Name <input type="text" name="name" data-room value="{{room.name}}" maxlength="60"></label>
             <label>Type <select name="type" data-room>{{#each room.types as |t|}}<option value="{{t.value}}" {{#if t.selected}}selected{{/if}}>{{t.label}}</option>{{/each}}</select></label>
             <div class="azal-row">
                 <label>Deck <select name="deck" data-room>{{#each room.decks as |d|}}<option value="{{d.value}}" {{#if d.selected}}selected{{/if}}>{{d.label}}</option>{{/each}}</select></label>
                 <label>Decks tall <input type="number" name="span" data-room min="1" max="{{room.maxSpan}}" value="{{room.span}}"></label>
             </div>
-            <label>Notes <textarea name="notes" data-room rows="3" maxlength="2000">{{room.notes}}</textarea></label>
+            <label>Notes (only for GMs) <textarea name="notes" data-room rows="4" maxlength="2000">{{room.notes}}</textarea></label>
+            {{else}}
+            <p class="azal-facts">{{room.typeLabel}}, {{room.deckName}}</p>
+            {{#if room.notes}}<p class="azal-notes">{{room.notes}}</p>{{/if}}
+            {{/if}}
 
-            <h3>Linked to</h3>
+            {{#if (or editing room.links.length)}}<h3>Linked to</h3>{{/if}}
             <ul class="azal-links">
                 {{#each room.links as |l|}}
                 <li>
-                    <button type="button" data-action="selectRoom" data-id="{{l.otherId}}">{{l.name}}</button>
+                    <button type="button" data-action="selectRoom" data-id="{{l.otherId}}" data-tooltip="{{l.name}}"><span>{{l.name}}</span></button>
+                    {{#if @root.editing}}
                     <select data-link="{{l.id}}" aria-label="Kind of link to {{l.name}}">{{#each l.kinds as |k|}}<option value="{{k.value}}" {{#if k.selected}}selected{{/if}}>{{k.label}}</option>{{/each}}</select>
                     <button type="button" data-action="unlink" data-id="{{l.id}}" aria-label="Remove the link to {{l.name}}"><i class="fa-solid fa-xmark" inert></i></button>
+                    {{else}}<small>{{l.kind}}</small>{{/if}}
                 </li>
                 {{/each}}
             </ul>
+            {{#if editing}}
             <button type="button" data-action="toggleLinking" aria-pressed="{{linking}}" class="{{#if linking}}azal-on{{/if}}"><i class="fa-solid fa-link" inert></i> {{#if linking}}Cancel linking{{else}}Link to another room{{/if}}</button>
+            {{/if}}
 
+            {{#if isGM}}
             <h3>In the scene</h3>
+            {{#if editing}}
             <div class="azal-row">
                 <label>Squares wide <input type="number" name="cols" data-room min="1" max="60" value="{{room.squares.cols}}"></label>
                 <label>Squares deep <input type="number" name="rows" data-room min="1" max="60" value="{{room.squares.rows}}"></label>
             </div>
-            <button type="button" class="azal-main-action" data-action="placeRoom"><i class="fa-solid fa-location-crosshairs" inert></i> {{#if room.placed}}Place again elsewhere{{else}}Place in this scene{{/if}}</button>
-            {{#if room.placed}}<button type="button" data-action="unplaceRoom"><i class="fa-solid fa-eraser" inert></i> Remove from this scene</button>{{/if}}
-            <p class="azal-hint">Makes a floor, walls and doors. They are ordinary drawings and walls you can edit.</p>
-
-            <button type="button" data-action="removeRoom"><i class="fa-solid fa-trash" inert></i> Delete room from the layout</button>
             {{else}}
-            <p class="azal-hint">Select a room to name it, link it or place it in the scene.</p>
+            <p class="azal-facts">{{room.squares.cols}} by {{room.squares.rows}} squares</p>
+            {{/if}}
+            <button type="button" data-action="placeRoom"><i class="fa-solid fa-location-dot" inert></i> {{#if room.placed}}Place again elsewhere{{else}}Place in this scene{{/if}}</button>
+            {{#if (and editing room.placed)}}<button type="button" data-action="unplaceRoom"><i class="fa-solid fa-eraser" inert></i> Remove from this scene</button>{{/if}}
+            {{/if}}
+            {{#if editing}}<button type="button" data-action="removeRoom"><i class="fa-solid fa-trash" inert></i> Delete room from the layout</button>{{/if}}
+            {{else}}
+            <p class="azal-hint">Select a room to see more about it.</p>
+            {{/if}}
+
+            {{#if (and isGM (not room))}}
+            <h3>Players</h3>
+            <p class="azal-facts">Players see {{shownCount}} of {{roomCount}} rooms.</p>
+            <div class="azal-row">
+                <button type="button" data-action="showAll"><i class="fa-solid fa-eye" inert></i> Show all</button>
+                <button type="button" data-action="hideAll"><i class="fa-solid fa-eye-slash" inert></i> Hide all</button>
+            </div>
+            {{#if editing}}<button type="button" data-action="deleteLayout"><i class="fa-solid fa-trash" inert></i> Delete this layout</button>{{/if}}
             {{/if}}
         </aside>
     </div>
     {{else}}
-    <p class="azal-empty">No layouts yet. Start a new one, or import a layout file.</p>
+    <p class="azal-empty">{{#if isGM}}No layouts yet. Start a new one, or import a layout file.{{else}}The GM hasn't shown a layout yet.{{/if}}</p>
     {{/if}}
 </div>
