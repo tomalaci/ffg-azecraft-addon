@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 import { PLAN, addTo, changeIn, draggedRect, normalizeLayout, overlapping, removeDeck, playerLayout, removeFrom, roomAt, showRooms, squaresOf, toggleLink } from "../scripts/area-layout/layout-core.js";
 import { backToFront, boxScene, makeProjection, pointerInBox, pointerOnPlan, projectPointer } from "../scripts/area-layout/box-view.js";
+import { CoveredScene } from "../scripts/area-layout/covered-scene.js";
 import { LaserSender, initLaser, mayShow, pointersOn } from "../scripts/area-layout/laser.js";
 import { fitLabel, fitPlan, movePlan, planViewBox, zoomPlan } from "../scripts/area-layout/plan-view.js";
 import { linkTypeOf, roomTypeOf } from "../scripts/area-layout/layout-types.js";
@@ -256,8 +257,9 @@ test("a laser pointer reaches the others, follows its layout and goes out when i
     initLaser(() => drawn++);
     await world.fire("ready");
     const sender = new LaserSender();
-    sender.point("L", { x: 1, y: 2, deck: 0, room: null, rise: 0 });
-    sender.point("L", { x: 3, y: 4, deck: 0, room: null, rise: 0 });
+    sender.point("L", () => ({ x: 1, y: 2, deck: 0, room: null, rise: 0 }));
+    sender.point("L", () => assert.fail("a move between two messages is not worked out"));
+    sender.point("L", () => ({ x: 3, y: 4, deck: 0, room: null, rise: 0 }));
     await world.settled();
     assert.deepEqual(world.sent.map(m => m.x), [1, 3]);
     world.receive(world.sent[1], USERS.gm);
@@ -267,4 +269,33 @@ test("a laser pointer reaches the others, follows its layout and goes out when i
     world.receive(world.sent.at(-1), USERS.gm);
     assert.equal(pointersOn("L").length, 0);
     assert.equal(drawn, 2);
+});
+
+test("a covered scene is drawn a few times a second, rarely while the layout is in use, and normally afterwards", t => {
+    t.mock.timers.enable({ apis: ["setInterval"] });
+    let now = 10000;
+    t.mock.method(performance, "now", () => now);
+    const ticker = { started: true, autoStart: true, minFPS: 10, drawn: 0, start() { this.started = true; }, stop() { this.started = false; }, update() { this.drawn++; } };
+    globalThis.canvas = { app: { ticker } };
+    globalThis.document = { hidden: false };
+    t.after(() => { delete globalThis.canvas; delete globalThis.document; });
+    const state = { covered: true, busy: false };
+    const scene = new CoveredScene({ isCovered: () => state.covered, isBusy: () => state.busy });
+    const drawnIn = seconds => {
+        const before = ticker.drawn;
+        for (let i = 0; i < seconds * 4; i++) { now += 250; t.mock.timers.tick(250); }
+        return ticker.drawn - before;
+    };
+    scene.start();
+    assert.equal(drawnIn(2), 8);
+    assert.deepEqual([ticker.started, ticker.autoStart], [false, false]);
+    state.busy = true;
+    assert.equal(drawnIn(4), 2);
+    state.covered = false;
+    assert.equal(drawnIn(1), 0);
+    assert.deepEqual([ticker.started, ticker.autoStart, ticker.minFPS], [true, true, 10]);
+    state.covered = true;
+    drawnIn(1);
+    scene.stop();
+    assert.equal(ticker.started, true);
 });

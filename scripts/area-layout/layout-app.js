@@ -3,11 +3,13 @@ import { refreshToolbar } from "../toolbar/toolbar.js";
 import { clamp } from "./clean.js";
 import { MAX_DECKS, MAX_ROOMS, addDeck, addTo, changeIn, draggedRect, isOnDeck, linksOf, normalizeLayout, removeDeck, removeFrom, roomAt, showRooms, squaresOf, toggleLink } from "./layout-core.js";
 import { LINES, MAX_TYPES, PASSAGES, roomTypeOf, linkTypeOf } from "./layout-types.js";
-import { pointerInBox, pointerOnPlan } from "./box-view.js";
-import { boxSvg, elsewhereHtml, laserSvg, planSvg } from "./layout-svg.js";
+import { pointerInBox, pointerOnPlan, projectPointer } from "./box-view.js";
+import { CoveredScene } from "./covered-scene.js";
+import { drawDots, laserCursor } from "./laser-dots.js";
+import { boxSvg, elsewhereHtml, planSvg } from "./layout-svg.js";
 import { LaserSender, initLaser, mayShow, pointersOn } from "./laser.js";
 import { createLayout, isLayout, layouts, readLayout, saveLayout } from "./layout-store.js";
-import { fitPlan, movePlan, zoomPlan } from "./plan-view.js";
+import { fitPlan, movePlan, planViewBox, zoomPlan } from "./plan-view.js";
 import { initPlacing, pickPlace, placedRooms, removePlacedRoom } from "./place-room.js";
 import { initShowPlayers, showPlayers } from "./show-players.js";
 
@@ -21,6 +23,7 @@ const WHEEL_STEP = 1.15;
 const BUTTON_STEP = 1.4;
 const CLICK_SLACK = 4;
 const LEFT_BUTTON = 0;
+const BUSY_FOR = 400;
 
 const TABS = [
     { id: "plan", label: "Plan", icon: "fa-solid fa-map" },
@@ -95,6 +98,14 @@ export class AreaLayoutApp extends SceneSpaceApp {
     #unsaved = 0;
     #released = Promise.resolve();
     #laser = new LaserSender();
+    #viewBox = [0, 0, 1, 1];
+    #busyUntil = 0;
+    #resized = new ResizeObserver(() => { if (this.#measure()) this.#draw(); });
+    #coveredScene = new CoveredScene({
+        isCovered: () => this.rendered && !this.minimized && this.element.ownerDocument === document,
+        isBusy: () => performance.now() < this.#busyUntil || pointersOn(this.entryId).length > 0
+    });
+    screen = { width: 1, height: 1 };
 
     get entry() {
         return game.journal.get(this.entryId) ?? null;
@@ -106,15 +117,6 @@ export class AreaLayoutApp extends SceneSpaceApp {
 
     get #svg() {
         return this.element?.querySelector("[data-azal-view]") ?? null;
-    }
-
-    get screen() {
-        const { width, height } = this.#svg.getBoundingClientRect();
-        return { width: width || 1, height: height || 1 };
-    }
-
-    get viewBox() {
-        return this.#svg.viewBox.baseVal;
     }
 
     get #room() {
@@ -226,6 +228,7 @@ export class AreaLayoutApp extends SceneSpaceApp {
 
     async _onFirstRender(context, renderOptions) {
         await super._onFirstRender(context, renderOptions);
+        this.#coveredScene.start();
         this.element.addEventListener("pointerdown", () => {
             this.#released = new Promise(resolve => {
                 for (const type of ["pointerup", "pointercancel"]) window.addEventListener(type, resolve, { once: true, capture: true });
@@ -239,24 +242,38 @@ export class AreaLayoutApp extends SceneSpaceApp {
         await super._onRender(context, renderOptions);
         const svg = this.#svg;
         if (this.activeTool !== "laser" || !svg) this.#laser.stop();
+        this.#resized.disconnect();
         if (!svg) return;
+        this.#resized.observe(svg.parentElement);
+        svg.style.setProperty("--laser", laserCursor(game.user.color.css));
         svg.addEventListener("pointerdown", event => this.#onPointerDown(event, svg));
         svg.addEventListener("pointermove", event => this.#onPoint(event, svg));
-        svg.addEventListener("pointerleave", () => {
-            this.#laser.stop();
-            this.drawLasers();
-        });
+        svg.addEventListener("pointerleave", () => this.#laser.stop());
         svg.addEventListener("contextmenu", event => event.preventDefault());
         svg.addEventListener("keydown", event => this.#onKey(event));
         svg.addEventListener("wheel", event => {
             event.preventDefault();
             this.#zoom(event.deltaY < 0 ? WHEEL_STEP : 1 / WHEEL_STEP, svgPoint(svg, event));
         }, { passive: false });
+        this.#measure();
         this.#draw();
+    }
+
+    #measure() {
+        const { clientWidth, clientHeight } = this.#svg?.parentElement ?? {};
+        if (!clientWidth || !clientHeight || (clientWidth === this.screen.width && clientHeight === this.screen.height)) return false;
+        this.screen = { width: clientWidth, height: clientHeight };
+        return true;
+    }
+
+    #keepBusy() {
+        this.#busyUntil = performance.now() + BUSY_FOR;
     }
 
     _onClose(closeOptions) {
         this.#laser.stop();
+        this.#resized.disconnect();
+        this.#coveredScene.stop();
         super._onClose(closeOptions);
         refreshToolbar();
     }
@@ -265,17 +282,33 @@ export class AreaLayoutApp extends SceneSpaceApp {
         const svg = this.#svg;
         if (!svg) return;
         const { viewBox, html } = this.tab === "plan" ? planSvg(this) : boxSvg(this);
-        svg.setAttribute("viewBox", viewBox);
         svg.innerHTML = html;
-        this.drawLasers();
+        this.#aim(viewBox);
     }
 
-    drawLasers() {
-        const svg = this.#svg;
-        if (!svg) return;
-        const own = this.#laser.pointer;
+    #aim(viewBox) {
+        this.#viewBox = viewBox.split(" ").map(Number);
+        this.#svg.setAttribute("viewBox", viewBox);
+        this.drawLasers({ glide: false });
+    }
+
+    #onScreen(pointer) {
+        const { layout, boxView, screen } = this;
+        const [left, top, width, height] = this.#viewBox;
+        const [x, y] = this.tab === "plan" ? [pointer.x, pointer.y] : projectPointer(layout, boxView, pointer);
+        const scale = Math.min(screen.width / width, screen.height / height);
+        return {
+            userId: pointer.userId,
+            left: (x - left - width / 2) * scale + screen.width / 2,
+            top: (y - top - height / 2) * scale + screen.height / 2
+        };
+    }
+
+    drawLasers({ glide }) {
+        if (!this.#svg) return;
         const others = pointersOn(this.entryId).filter(pointer => mayShow(this.layout, pointer));
-        svg.querySelector("[data-azal-lasers]").innerHTML = laserSvg([...others, ...(own ? [{ ...own, userId: game.user.id }] : [])], this);
+        const here = others.filter(pointer => this.tab === "box" || pointer.deck === this.deck);
+        drawDots(this.element.querySelector("[data-azal-lasers]"), here.map(pointer => this.#onScreen(pointer)), { glide });
         const elsewhere = this.element.querySelector("[data-azal-elsewhere]");
         const html = elsewhereHtml(others, this);
         if (elsewhere.dataset.html === html) return;
@@ -284,6 +317,7 @@ export class AreaLayoutApp extends SceneSpaceApp {
     }
 
     #zoom(factor, at) {
+        this.#keepBusy();
         if (this.tab === "plan") this.planView = zoomPlan(this.planView, factor, at);
         else this.boxView.zoom = clamp(this.boxView.zoom * factor, BOX_ZOOM.min, BOX_ZOOM.max);
         this.#draw();
@@ -353,7 +387,6 @@ export class AreaLayoutApp extends SceneSpaceApp {
             moved ||= Math.hypot(dx, dy) >= CLICK_SLACK;
             if (!moved) return;
             onMove(dx, dy);
-            this.#draw();
         }, completed => {
             if (completed && !moved && roomId !== undefined) this.#select(roomId);
         });
@@ -362,13 +395,20 @@ export class AreaLayoutApp extends SceneSpaceApp {
     #panPlan(event, svg) {
         const start = this.planView;
         const scale = svg.getScreenCTM().a;
-        this.#drag(svg, event, (dx, dy) => { this.planView = movePlan(start, -dx / scale, -dy / scale); });
+        this.#drag(svg, event, (dx, dy) => {
+            this.planView = movePlan(start, -dx / scale, -dy / scale);
+            this.#aim(planViewBox(this.planView));
+        });
     }
 
     #moveBox(event, svg) {
         const [x, y] = this.boxView.offset;
+        const [left, top, ...size] = this.#viewBox;
         const scale = svg.getScreenCTM().a;
-        this.#drag(svg, event, (dx, dy) => { this.boxView.offset = [x - dx / scale, y - dy / scale]; });
+        this.#drag(svg, event, (dx, dy) => {
+            this.boxView.offset = [x - dx / scale, y - dy / scale];
+            this.#aim([left - dx / scale, top - dy / scale, ...size].join(" "));
+        });
     }
 
     #turnBox(event, svg) {
@@ -376,6 +416,7 @@ export class AreaLayoutApp extends SceneSpaceApp {
         this.#drag(svg, event, (dx, dy) => {
             this.boxView.yaw = yaw - dx * 0.008;
             this.boxView.pitch = clamp(pitch + dy * 0.008, TILT.min, TILT.max);
+            this.#draw();
         });
     }
 
@@ -415,29 +456,41 @@ export class AreaLayoutApp extends SceneSpaceApp {
     #followPointer(target, { pointerId }, onMove, onEnd) {
         const listening = new AbortController();
         const { signal } = listening;
+        let latest = null;
+        const moveOnce = () => {
+            const event = latest;
+            latest = null;
+            if (event) onMove(event);
+        };
         target.setPointerCapture(pointerId);
-        target.addEventListener("pointermove", onMove, { signal });
+        target.addEventListener("pointermove", event => {
+            if (!latest) requestAnimationFrame(moveOnce);
+            latest = event;
+        }, { signal });
         for (const type of ["pointerup", "pointercancel"]) {
             target.addEventListener(type, () => {
                 listening.abort();
+                moveOnce();
                 onEnd(type === "pointerup");
             }, { signal });
         }
     }
 
     #onPoint(event, svg) {
+        this.#keepBusy();
         if (this.activeTool !== "laser") return;
-        const point = svgPoint(svg, event);
-        const { layout, deck } = this;
-        this.#laser.point(this.entryId, this.tab === "plan"
-            ? pointerOnPlan(layout, deck, point, roomAt(layout, deck, point))
-            : pointerInBox(layout, this.boxView, {
+        const { target } = event;
+        this.#laser.point(this.entryId, () => {
+            const point = svgPoint(svg, event);
+            const { layout, deck } = this;
+            if (this.tab === "plan") return pointerOnPlan(layout, deck, point, roomAt(layout, deck, point));
+            return pointerInBox(layout, this.boxView, {
                 point: [point.x, point.y],
-                roomId: event.target.closest("[data-room]")?.dataset.room,
-                side: event.target.dataset.side,
+                roomId: target.closest("[data-room]")?.dataset.room,
+                side: target.dataset.side,
                 deck
-            }));
-        this.drawLasers();
+            });
+        });
     }
 
     #addRoom(rect) {
@@ -465,6 +518,7 @@ export class AreaLayoutApp extends SceneSpaceApp {
 
     #onInput({ target }) {
         if (target.name !== "spread") return;
+        this.#keepBusy();
         this.boxView.spread = Number(target.value);
         this.#draw();
     }
@@ -670,7 +724,7 @@ export function initAreaLayout() {
     Hooks.once("setup", () => foundry.applications.handlebars.loadTemplates([TEMPLATE]));
     const app = () => foundry.applications.instances.get(AreaLayoutApp.DEFAULT_OPTIONS.id);
     initPlacing();
-    initLaser(() => app()?.drawLasers());
+    initLaser(() => app()?.drawLasers({ glide: true }));
     initShowPlayers(view => (app() ?? new AreaLayoutApp()).present(view));
     Hooks.on("createJournalEntry", entry => { if (isLayout(entry)) app()?.render(); });
     Hooks.on("updateJournalEntry", entry => { if (isLayout(entry)) app()?.refresh(entry); });

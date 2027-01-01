@@ -1,5 +1,5 @@
 import { PLAN, isOnDeck, overlapping } from "./layout-core.js";
-import { boxScene, projectPointer } from "./box-view.js";
+import { boxScene } from "./box-view.js";
 import { linkTypeOf, roomTypeOf } from "./layout-types.js";
 import { fitLabel, planViewBox } from "./plan-view.js";
 
@@ -11,7 +11,6 @@ const path = points => points.map(point => point.map(round).join()).join(" ");
 const SMALLEST_LABEL = 0.5;
 const HANDLE = 0.7;
 const BOX_LABEL_PIXELS = 14;
-const LASER_PIXELS = 5;
 
 function roomTitle(room, layout, overlaps) {
     const remarks = [
@@ -63,8 +62,7 @@ export function planSvg(state) {
         ${here.map(room => planRoom(room, state, overlaps)).join("")}
         ${links.join("")}
         ${here.map(room => planLabel(room, state.planView.zoom)).join("")}
-        ${draft ? `<rect class="azal-draft" x="${draft.x}" y="${draft.y}" width="${draft.w}" height="${draft.h}"/>` : ""}
-        <g data-azal-lasers></g>`
+        ${draft ? `<rect class="azal-draft" x="${draft.x}" y="${draft.y}" width="${draft.w}" height="${draft.h}"/>` : ""}`
     };
 }
 
@@ -88,19 +86,8 @@ export function boxSvg(state) {
         .map(box => labelText(box.room, box.label, label));
     return {
         viewBox: [x - across, y - down, across * 2, down * 2].map(round).join(" "),
-        html: [...decks, ...boxes, ...links, ...labels, "<g data-azal-lasers></g>"].join("")
+        html: [...decks, ...boxes, ...links, ...labels].join("")
     };
-}
-
-export function laserSvg(pointers, { tab, layout, deck, boxView, screen, viewBox }) {
-    const size = LASER_PIXELS * unitsPerPixel(viewBox.width, viewBox.height, screen);
-    return pointers.filter(pointer => tab === "box" || pointer.deck === deck).map(pointer => {
-        const [x, y] = tab === "plan" ? [pointer.x, pointer.y] : projectPointer(layout, boxView, pointer);
-        const user = game.users.get(pointer.userId);
-        return `<g class="azal-laser" style="--p: ${escape(user?.color?.css ?? "#ffffff")}" transform="translate(${round(x)} ${round(y)})">
-            <circle class="azal-laser-glow" r="${round(size * 2.4)}"/><circle r="${round(size)}"/>
-            ${user?.isSelf ? "" : `<text x="${round(size * 3)}" font-size="${round(size * 3.4)}">${escape(user?.name ?? "")}</text>`}</g>`;
-    }).join("");
 }
 
 export function elsewhereHtml(pointers, { tab, layout, deck }) {

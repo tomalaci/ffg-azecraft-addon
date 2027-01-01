@@ -15,17 +15,14 @@ export class LaserSender {
     #sentAt = 0;
     #timer = null;
 
-    point(layoutId, pointer) {
-        this.#pointer = { layout: layoutId, ...pointer };
+    /** `locate` runs only when a position is sent, not for every mouse move. */
+    point(layoutId, locate) {
+        this.#pointer = { layout: layoutId, locate };
         if (this.#timer) return;
         this.#send();
         this.#timer = setInterval(() => {
             if (this.#pointer !== this.#sent || Date.now() - this.#sentAt >= KEEP_ALIVE) this.#send();
         }, SEND_EVERY);
-    }
-
-    get pointer() {
-        return this.#pointer;
     }
 
     stop() {
@@ -39,7 +36,8 @@ export class LaserSender {
     #send() {
         this.#sent = this.#pointer;
         this.#sentAt = Date.now();
-        game.socket.emit(SOCKET, { type: TYPE, ...this.#pointer });
+        const { layout, locate } = this.#pointer;
+        game.socket.emit(SOCKET, { type: TYPE, layout, ...locate() });
     }
 }
 

@@ -38,6 +38,11 @@ system asks for reduced motion.
 - **Sheets:** starwarsffg rebuilt the whole sheet's data once per skill (35+ times) every time a
   sheet rendered, to draw the skill dice. The addon makes those calls share one result, which makes
   opening sheets and every button on them much faster (`scripts/sheet-patches.js`).
+- **Layouts:** while the window covers the scene, Foundry draws the scene only four times a second, and once every two
+  seconds while you move the mouse over the layout or someone uses the laser pointer. Without a graphics card, one
+  frame of the scene can cost more than everything else on the page. Full speed returns when you close or minimize
+  the window. Your own laser pointer is a mouse cursor, so it has no delay (`scripts/area-layout/covered-scene.js`,
+  `laser-dots.js`).
 - **Animations** only move layers (no repainting), and pause while hidden.
 
 ## For developers

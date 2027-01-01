@@ -94,7 +94,10 @@
                 {{#if onBox}}<label class="azal-spread">Space between layers <input type="range" name="spread" min="0.85" max="5" step="0.05" value="{{spread}}"></label>{{/if}}
                 {{#if isGM}}<button type="button" data-action="showPlayers" class="azal-push" data-tooltip="Opens this layout in this view for all players. Shows the layout to them if it is hidden."><i class="fa-solid fa-users-viewfinder" inert></i> Show to players</button>{{/if}}
             </div>
+            <div class="azal-stage">
             <svg data-azal-view data-tool="{{tool}}" tabindex="0" aria-label="{{#if onPlan}}Plan of the layer{{else}}3D view{{/if}}"></svg>
+            <div class="azal-lasers" data-azal-lasers></div>
+            </div>
             <div class="azal-elsewhere" data-azal-elsewhere></div>
             <p class="azal-hint">{{hint}}{{#if isGM}} Faded rooms are hidden from players.{{/if}}</p>
         </section>
