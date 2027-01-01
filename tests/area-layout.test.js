@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { PLAN, addTo, changeIn, draggedRect, normalizeLayout, overlapping, removeDeck, playerLayout, removeFrom, roomAt, showRooms, squaresOf, toggleLink } from "../scripts/area-layout/layout-core.js";
 import { backToFront, boxScene, makeProjection, pointerInBox, pointerOnPlan, projectPointer } from "../scripts/area-layout/box-view.js";
 import { LaserSender, initLaser, mayShow, pointersOn } from "../scripts/area-layout/laser.js";
-import { fitPlan, movePlan, planViewBox, zoomPlan } from "../scripts/area-layout/plan-view.js";
+import { fitLabel, fitPlan, movePlan, planViewBox, zoomPlan } from "../scripts/area-layout/plan-view.js";
 import { linkTypeOf, roomTypeOf } from "../scripts/area-layout/layout-types.js";
 import { layouts } from "../scripts/area-layout/layout-store.js";
 import { initShowPlayers, showPlayers } from "../scripts/area-layout/show-players.js";
@@ -193,6 +193,20 @@ test("zooming keeps the spot under the mouse in place", () => {
     share(closer).forEach((value, i) => assert.ok(Math.abs(value - share(view)[i]) < 1e-9));
     assert.ok(zoomPlan(view, 1e9).zoom < 100);
     assert.equal(movePlan(view, 1e9, 0).x, PLAN.width);
+});
+
+test("a name is written across, else upwards, else diagonally, and always stays inside its room", () => {
+    const degrees = (name, w, h) => {
+        const { size, angle } = fitLabel({ name, w, h });
+        const [length, cos, sin] = [name.length * 0.55 * size, Math.cos(angle), Math.sin(angle)];
+        assert.ok(size > 0 && length * cos + size * sin < w && length * sin + size * cos < h, `${name} in ${w} by ${h}`);
+        return Math.round(angle * 180 / Math.PI);
+    };
+    assert.equal(degrees("Canteen", 6, 6), 0);
+    assert.equal(degrees("Canteen", 2, 6), 90);
+    assert.equal(degrees("Maintenance", 3, 3), 45);
+    assert.equal(degrees("A very long name of a room", 8, 1), 0);
+    assert.equal(degrees("A very long name of a room", 1, 8), 90);
 });
 
 test("the plan opens with every room in view", () => {

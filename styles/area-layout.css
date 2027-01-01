@@ -173,7 +173,9 @@
 .azal-face--y { fill: color-mix(in srgb, var(--c) 28%, #0a1420); }
 .azal-unshown polygon { fill-opacity: 0.3; stroke-opacity: 0.55; }
 .azal-on-room polygon { stroke: #fff; stroke-width: 0.14; }
-.azal-pane svg .azal-label { stroke: #050d16; stroke-width: 0.2em; paint-order: stroke; }
+.azal-pane svg .azal-label { fill: #fff; stroke: #050d16; stroke-width: 0.2em; paint-order: stroke; }
+
+.azal-pane svg .azal-label--unshown { fill: #93a1ac; }
 
 .azal-laser { fill: var(--p); pointer-events: none; }
 .azal-laser-glow { opacity: 0.3; }

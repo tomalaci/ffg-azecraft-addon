@@ -1,16 +1,14 @@
 import { PLAN, isOnDeck, overlapping } from "./layout-core.js";
 import { boxScene, projectPointer } from "./box-view.js";
 import { linkTypeOf, roomTypeOf } from "./layout-types.js";
-import { planViewBox } from "./plan-view.js";
+import { fitLabel, planViewBox } from "./plan-view.js";
 
 const escape = text => foundry.utils.escapeHTML(String(text));
 const middle = room => [room.x + room.w / 2, room.y + room.h / 2];
 const round = value => Math.round(value * 1000) / 1000;
 const path = points => points.map(point => point.map(round).join()).join(" ");
 
-const LABEL_SIZE = 0.75;
 const SMALLEST_LABEL = 0.5;
-const CHARACTER_WIDTH = 0.55;
 const HANDLE = 0.7;
 const BOX_LABEL_PIXELS = 14;
 const LASER_PIXELS = 5;
@@ -32,10 +30,12 @@ const roomClasses = (room, { selected, linking }) => [
 
 const linkLine = ({ color, line }, [x1, y1], [x2, y2]) => `<line class="azal-link azal-link--${line}" style="--c: ${color}" x1="${round(x1)}" y1="${round(y1)}" x2="${round(x2)}" y2="${round(y2)}"/>`;
 
+const labelText = (room, [x, y], size, attributes = "") => `<text class="azal-label ${room.shown ? "" : "azal-label--unshown"}" x="${round(x)}" y="${round(y)}" font-size="${round(size)}" ${attributes}>${escape(room.name)}</text>`;
+
 function planLabel(room, zoom) {
-    const size = Math.min(LABEL_SIZE, (room.w - 0.3) / (room.name.length * CHARACTER_WIDTH));
-    const [x, y] = middle(room);
-    return size * zoom < SMALLEST_LABEL ? "" : `<text class="azal-label" x="${x}" y="${y}" font-size="${round(size)}">${escape(room.name)}</text>`;
+    const { size, angle } = fitLabel(room);
+    const turn = angle ? `transform="rotate(${round(-angle * 180 / Math.PI)} ${middle(room).join(" ")})"` : "";
+    return size * zoom < SMALLEST_LABEL ? "" : labelText(room, middle(room), size, turn);
 }
 
 function planRoom(room, state, overlaps) {
@@ -85,7 +85,7 @@ export function boxSvg(state) {
         ${roomTitle(room, layout)}${faces.map(face => `<polygon class="azal-face--${face.side}" data-side="${face.side}" points="${path(face.points)}"/>`).join("")}</g>`);
     const links = scene.links.map(link => linkLine(linkTypeOf(layout, link), link.from, link.to));
     const labels = scene.boxes.filter(({ room }) => isOnDeck(room, currentDeck))
-        .map(box => `<text class="azal-label" x="${round(box.label[0])}" y="${round(box.label[1])}" font-size="${label}">${escape(box.room.name)}</text>`);
+        .map(box => labelText(box.room, box.label, label));
     return {
         viewBox: [x - across, y - down, across * 2, down * 2].map(round).join(" "),
         html: [...decks, ...boxes, ...links, ...labels, "<g data-azal-lasers></g>"].join("")

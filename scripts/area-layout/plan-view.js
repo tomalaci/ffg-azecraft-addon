@@ -3,6 +3,7 @@ import { PLAN, bounds } from "./layout-core.js";
 
 const ZOOM = { min: 0.8, max: 10 };
 const MARGIN = 2;
+const LABEL = { largest: 0.75, readable: 0.5, characterWidth: 0.55, padding: 0.3 };
 
 export function fitPlan(layout) {
     const { left, top, right, bottom } = bounds(layout);
@@ -23,4 +24,15 @@ export function zoomPlan(view, factor, at = view) {
 export function planViewBox({ x, y, zoom }) {
     const [width, height] = [PLAN.width / zoom, PLAN.height / zoom];
     return [x - width / 2, y - height / 2, width, height].join(" ");
+}
+
+function labelSize(room, angle) {
+    const length = room.name.length * LABEL.characterWidth;
+    const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+    return Math.min(LABEL.largest, (room.w - LABEL.padding) / (length * cos + sin), (room.h - LABEL.padding) / (length * sin + cos));
+}
+
+export function fitLabel(room) {
+    const fits = [0, Math.PI / 2, Math.atan2(room.h, room.w)].map(angle => ({ angle, size: labelSize(room, angle) }));
+    return fits.find(({ size }) => size >= LABEL.readable) ?? fits.reduce((best, fit) => (fit.size > best.size ? fit : best));
 }

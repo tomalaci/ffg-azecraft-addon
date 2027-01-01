@@ -19,9 +19,9 @@ draw the layouts, choose which rooms players see, and can place single rooms in 
 A layout has its own switch, the eye button beside the layout picker. While it says **Hidden from players**, players
 can't pick or open the layout; GMs see "(hidden)" after its name. New and imported layouts start hidden.
 
-Rooms are shown one by one. New and imported rooms are hidden from players, and look faded to GMs. Select a room and
-press **Hidden from players** to show it. It changes at once for players who have the window open. **Show all** and
-**Hide all** appear when no room is selected. This works with Edit on or off.
+Rooms are shown one by one. New and imported rooms are hidden from players, and look faded to GMs, with grey names
+instead of white ones. Select a room and press **Hidden from players** to show it. It changes at once for players who
+have the window open. **Show all** and **Hide all** appear when no room is selected. This works with Edit on or off.
 
 Players see the shown rooms, the connections between them and the layers they are on, but not the notes.
 
