@@ -118,7 +118,7 @@ These templates remain tightly coupled to the upstream Star Wars FFG system part
 : Market window: Browse, Item Maker, Vehicle Maker, price table.
 
 `scripts/area-layout/`, `templates/area-layout/`, `styles/area-layout.css`, `assets/area-layout/`
-The GMs' area layouts: decks, 3D view and placing rooms in a scene.
+: The GMs' area layouts: decks, 3D view and placing rooms in a scene.
 
 `scripts/desires/`, `templates/desires/`, `styles/desires.css`
 : Desire Tracker.
