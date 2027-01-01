@@ -38,11 +38,12 @@ function cleanPath(path) {
 }
 
 const DATA_URI = /data:[^"'\s)]*/gi;
-const LONG_RUN = /[^\s"'<>()]{1025,}/g;
+const MAX_PATH_LENGTH = 1024;
+const TOO_LONG_FOR_A_PATH = new RegExp(`[^\\s"'<>()]{${MAX_PATH_LENGTH + 1},}`, "g");
 
 export function extractAssetPaths(text) {
     let value = String(text ?? "");
-    if (value.length > 1024) value = value.replace(DATA_URI, " ").replace(LONG_RUN, " ");
+    if (value.length > MAX_PATH_LENGTH) value = value.replace(DATA_URI, " ").replace(TOO_LONG_FOR_A_PATH, " ");
     const trimmed = value.trim();
     if (WHOLE_PATH.test(trimmed)) return [cleanPath(trimmed)];
     const found = new Set();

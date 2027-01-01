@@ -194,7 +194,7 @@ function sceneControls(controls) {
                 title: canvas.grid?.isGridless ? "Grid cells (this scene has no grid)" : "Grid cells",
                 icon: canvas.grid?.type === CONST.GRID_TYPES.SQUARE ? "fa-solid fa-border-none" : "fa-regular fa-hexagon"
             }),
-            room: entry("room", { title: "Room: drag out from a point (walls stop it; Shift: open doors too)", icon: "fa-solid fa-block-brick" }),
+            room: entry("room", { title: "Room: drag out from a point (walls and doors stop it; Shift: through open doors)", icon: "fa-solid fa-block-brick" }),
             polygon: entry("polygon", { title: "Polygon: click the corners, double-click or click the first corner to finish", icon: "fa-solid fa-draw-polygon" }),
             box: entry("box", { title: "Rectangle (Shift: square)", icon: "fa-regular fa-square" }),
             ellipse: entry("ellipse", { title: "Ellipse (Shift: circle)", icon: "fa-regular fa-circle" }),

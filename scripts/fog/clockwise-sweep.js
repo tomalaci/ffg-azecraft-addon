@@ -1,6 +1,6 @@
 // From Simple Fog 1.4.4 (MIT, see LICENSE), itself adapted from Foundry V13's ClockwiseSweepPolygon.
 
-export class CWSPNoDoors extends foundry.canvas.geometry.ClockwiseSweepPolygon {
+export class RoomSweep extends foundry.canvas.geometry.ClockwiseSweepPolygon {
 	_testEdgeInclusion(edge, edgeTypes) {
 		const { type, boundaryShapes, useThreshold, wallDirectionMode, externalRadius } = this.config;
 
@@ -16,7 +16,7 @@ export class CWSPNoDoors extends foundry.canvas.geometry.ClockwiseSweepPolygon {
 		}
 
 		const isOpenDoor = edge.type === "wall" && edge.object.isOpen;
-		if ( (this.config.shiftKey || !isOpenDoor) && edge[type] === CONST.WALL_SENSE_TYPES.NONE ) return false;
+		if ( (this.config.throughOpenDoors || !isOpenDoor) && edge[type] === CONST.WALL_SENSE_TYPES.NONE ) return false;
 
 		const side = edge.orientPoint(this.origin);
 		if ( !side ) return false;

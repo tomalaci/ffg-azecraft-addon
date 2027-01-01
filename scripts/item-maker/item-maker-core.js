@@ -250,3 +250,12 @@ export function searchProperties(query, properties, limit = 12) {
         .sort((a, b) => Number(normalizeName(b.name).startsWith(words[0] ?? "")) - Number(normalizeName(a.name).startsWith(words[0] ?? "")) || a.name.localeCompare(b.name))
         .slice(0, limit);
 }
+
+export function plainText(html) {
+    return String(html ?? "").replace(/<[^>]+>/g, " ").replace(/\[[A-Z]{2}\]/g, "").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+}
+
+export function keepTypedText(draft, field, input) {
+    if (input.type !== "text" && input.tagName !== "TEXTAREA") return;
+    draft[field] = String(input.value).slice(0, input.maxLength > 0 ? input.maxLength : undefined);
+}

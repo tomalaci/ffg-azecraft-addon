@@ -64,7 +64,7 @@ export class ShareTextApp extends HandlebarsApplicationMixin(ApplicationV2) {
     chosen = new Set();
     keep = true;
     browseId = null;
-    #replaced = false;
+    #skipEditorRead = false;
 
     async _prepareContext() {
         const users = game.users.filter(user => user.active && user.id !== game.user.id)
@@ -79,7 +79,7 @@ export class ShareTextApp extends HandlebarsApplicationMixin(ApplicationV2) {
     }
 
     _preRender(context, options) {
-        if (this.#replaced) this.#replaced = false;
+        if (this.#skipEditorRead) this.#skipEditorRead = false;
         else this.#readEditor();
         return super._preRender(context, options);
     }
@@ -87,7 +87,7 @@ export class ShareTextApp extends HandlebarsApplicationMixin(ApplicationV2) {
     #replace(title, html) {
         this.heading = title;
         this.html = html;
-        this.#replaced = true;
+        this.#skipEditorRead = true;
         this.render({ force: true });
     }
 

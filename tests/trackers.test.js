@@ -64,6 +64,9 @@ test("invalid stored adjustments are ignored, unknown factions stay visible", ()
     assert.equal(orphan.total, -1);
     assert.equal(orphan.unknown, true);
     assert.equal(normalizeAdjustment({ target: { kind: "faction" }, delta: 1 }), null);
+});
+
+test("pages saved with the old target kind \"faction\" still count", () => {
     assert.deepEqual(normalizeAdjustment({ target: { kind: "faction", id: "x" }, delta: 2 }).target, { kind: "entry", id: "x" });
 });
 

@@ -73,7 +73,8 @@ export function computeLayout({ width, height, controls, navActive, navExpand, p
     const left = Math.round((controls?.right ?? 0) + GAP);
     const top = Math.round(Math.max(GAP, (navActive?.bottom ?? 0) + 8));
     // starwarsffg's destiny tracker is a movable window: it only limits the rail while docked low.
-    const destinyTop = destiny && destiny.top >= height * 0.6 ? destiny.top : height;
+    const destinyDocked = Boolean(destiny) && destiny.top >= height * 0.6;
+    const destinyTop = destinyDocked ? destiny.top : height;
     const bottomLeftTop = Math.min(players?.top ?? height, destinyTop);
     const railBottom = Math.round(Math.max(GAP, height - bottomLeftTop + 8));
     const right = Math.round(sidebar ? Math.max(GAP, width - sidebar.left + GAP) : GAP);
@@ -99,7 +100,7 @@ export function computeLayout({ width, height, controls, navActive, navExpand, p
     const missionHeight = missionCollapsed ? 34 : ledgerHeight;
 
     const railEnd = framed
-        ? (destiny && destiny.top >= height * 0.6 ? railBottom : Math.max(railBottom, bottom + missionHeight))
+        ? (destinyDocked ? railBottom : Math.max(railBottom, bottom + missionHeight))
         : railBottom;
 
     const barLeft = left + railWidth + GAP + (framed ? GAP : 0);

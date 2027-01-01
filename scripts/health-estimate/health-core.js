@@ -32,13 +32,15 @@ export const VISIBILITY = Object.freeze({
     gm: "GMs only"
 });
 
+const AT_THRESHOLD_FRACTION = 0.001;
+
 export function trackFraction(track) {
     const value = Number(track?.value);
     const max = Number(track?.max);
     if (!Number.isFinite(value) || !Number.isFinite(max) || max <= 0) return null;
     // Genesys: wounds count up, and a target is out only when they exceed the threshold, not at it.
     if (value > max) return 0;
-    if (value === max) return 0.001;
+    if (value === max) return AT_THRESHOLD_FRACTION;
     return Math.min(1, Math.max(0, (max - value) / max));
 }
 

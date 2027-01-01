@@ -87,7 +87,8 @@ export function placeholderUpdate(actor, config, previous = null) {
     const img = cleanPath(actor.img);
     const token = cleanPath(actor.token);
     const replaceArt = known.has(img);
-    const replaceToken = !token || token === MYSTERY_MAN ? replaceArt : known.has(token);
+    const unsetToken = !token || token === MYSTERY_MAN;
+    const replaceToken = unsetToken ? replaceArt : known.has(token);
 
     const update = {};
     if (replaceArt && img !== art.art) update.img = art.art;

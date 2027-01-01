@@ -41,7 +41,7 @@ async function writePool(pool) {
 }
 
 // Spends and squad switches read the pool and then write it: one at a time, or they lose points or hit the wrong squad.
-let useQueue = Promise.resolve();
+let poolQueue = Promise.resolve();
 function applyUse(side, userId) {
     const run = async () => {
         const label = names();
@@ -65,8 +65,8 @@ function applyUse(side, userId) {
             </div>`
         });
     };
-    useQueue = useQueue.then(run, run);
-    return useQueue;
+    poolQueue = poolQueue.then(run, run);
+    return poolQueue;
 }
 
 function syncSquadPool() {
@@ -80,8 +80,8 @@ function syncSquadPool() {
         await game.settings.set(MODULE_ID, SETTINGS.bySquad, step.store);
         if (step.pool) await writePool(step.pool);
     };
-    useQueue = useQueue.then(run, run);
-    return useQueue;
+    poolQueue = poolQueue.then(run, run);
+    return poolQueue;
 }
 
 export class StoryPointsApp extends HandlebarsApplicationMixin(ApplicationV2) {

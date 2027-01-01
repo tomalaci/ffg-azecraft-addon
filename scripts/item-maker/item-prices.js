@@ -59,7 +59,7 @@ export const PROPERTY_DEFAULTS = {
     "breach": { flat: 0, perRank: 600 },
     "burn": { flat: 0, perRank: 150, min: 1, max: 3 },
     "concussive": { flat: 0, perRank: 750, min: 1, max: 2 },
-    "cumbersome": { flat: 100, perRank: -100, min: 2, max: 0 },
+    "cumbersome": { flat: 100, perRank: -100, min: 2 },
     "defensive": { flat: 0, perRank: 100, min: 1, max: 2 },
     "deflection": { flat: 0, perRank: 100, min: 1, max: 2 },
     "disorient": { flat: 0, perRank: 40, min: 2, max: 5 },
@@ -80,7 +80,7 @@ export const PROPERTY_DEFAULTS = {
     "sunder": { flat: 150, perRank: 0 },
     "superior": { flat: 400, perRank: 0 },
     "tractor": { flat: 0, perRank: 100 },
-    "unwieldy": { flat: 100, perRank: -100, min: 2, max: 0 },
+    "unwieldy": { flat: 100, perRank: -100, min: 2 },
     "vicious": { flat: 0, perRank: 150, min: 1, max: 5 },
 };
 

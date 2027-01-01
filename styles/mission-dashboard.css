@@ -374,9 +374,10 @@
 }
 
 #azecraft-mission-dashboard .azd-rail-beams {
+    --azd-beams-shift: calc(46px * 31);
     position: absolute;
     inset: 0 auto 0 0;
-    width: calc(100% + 1426px);
+    width: calc(100% + var(--azd-beams-shift));
     will-change: transform;
 }
 
@@ -385,7 +386,7 @@
 }
 
 #azecraft-mission-dashboard .azd-rail-beams--b {
-    left: -1426px;
+    left: calc(-1 * var(--azd-beams-shift));
     background: repeating-linear-gradient(90deg, transparent 0 12px, rgba(114, 212, 255, 0.12) 14px 15px, transparent 17px 31px);
 }
 
@@ -409,8 +410,8 @@
     animation-play-state: paused;
 }
 
-@keyframes azd-beams-a { to { transform: translateX(-1426px); } }
-@keyframes azd-beams-b { to { transform: translateX(1426px); } }
+@keyframes azd-beams-a { to { transform: translateX(calc(-1 * var(--azd-beams-shift))); } }
+@keyframes azd-beams-b { to { transform: translateX(var(--azd-beams-shift)); } }
 @keyframes azd-glint {
     from { transform: translateX(-65%); }
     to { transform: translateX(65%); }

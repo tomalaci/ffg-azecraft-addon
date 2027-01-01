@@ -35,7 +35,6 @@ export default class MaskLayer extends foundry.canvas.layers.InteractionLayer {
         this.dragStart = { x: 0, y: 0 };
         this.gridLayout = {};
         this.historyBuffer = [];
-        this.history = [];
         this.BRUSH_TYPES = BRUSH_TYPES;
     }
 
@@ -146,15 +145,15 @@ export default class MaskLayer extends foundry.canvas.layers.InteractionLayer {
         return { originX: rect.x, originY: rect.y, scaleX: this.raster.cols / rect.width, scaleY: this.raster.rows / rect.height };
     }
 
-    renderBrush(stroke, save = true) {
+    renderBrush(stroke) {
         if (!this.raster) return;
         const scene = canvas.scene;
         paintShape(this.raster, stroke, this.#scale(), (tx, ty) => {
             const key = tileKey(tx, ty);
-            if (save && !this.#touched.has(key)) this.#touched.set(key, sceneFlag(scene, `raster.tiles.${key}`) ?? null);
+            if (!this.#touched.has(key)) this.#touched.set(key, sceneFlag(scene, `raster.tiles.${key}`) ?? null);
             this.#dirty.add(key);
         });
-        if (save) this.historyBuffer.push(stroke);
+        this.historyBuffer.push(stroke);
         this.#scheduleRefresh();
     }
 
@@ -415,7 +414,6 @@ export default class MaskLayer extends foundry.canvas.layers.InteractionLayer {
     async _draw() {
         this.visible = Boolean(this.getSetting("visible"));
         this.sortableChildren = true;
-        this._controlled = {};
         const rect = canvas.dimensions.sceneRect;
 
         this.maskTexture = PIXI.RenderTexture.create({ width: 1, height: 1 });

@@ -39,9 +39,11 @@ function powerTitle({ power, subtype, name }) {
     return name && name !== power.label ? `${name} — ${label}` : label;
 }
 
+const SYSTEM_BASE_DIFFICULTY = 2;
+
 function applyPowerRoll(rollBuilder, pending) {
     const pool = rollBuilder.dicePool;
-    pool.difficulty = Math.max(0, Number(pool.difficulty ?? 0) + baseDifficulty(pending.power, pending.subtype?.id) - 2);
+    pool.difficulty = Math.max(0, Number(pool.difficulty ?? 0) + baseDifficulty(pending.power, pending.subtype?.id) - SYSTEM_BASE_DIFFICULTY);
     const effect = pending.subtype?.effect ? `${pending.subtype.label}: ${pending.subtype.effect}` : "";
     rollBuilder.roll.flavor = [powerTitle(pending), effect, rollBuilder.roll.flavor].filter(Boolean).join(" | ");
 

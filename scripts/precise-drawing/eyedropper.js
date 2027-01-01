@@ -46,7 +46,7 @@ function start() {
     onPointerMove();
 }
 
-async function finish(pick, live = true) {
+async function finish({ pick, live }) {
     const changed = picking;
     picking = null;
     canvas.stage?.off("pointermove", onPointerMove);
@@ -85,7 +85,7 @@ export function registerEyedropper() {
         },
         onUp: () => {
             if (!picking) return false;
-            finish(drawingsActive(), canvas.ready).catch(error => {
+            finish({ pick: drawingsActive(), live: canvas.ready }).catch(error => {
                 console.error(error);
                 ui.notifications.error(`Eyedropper: ${error.message}`);
             });
@@ -93,6 +93,6 @@ export function registerEyedropper() {
         }
     });
     Hooks.on("canvasTearDown", () => {
-        if (picking) finish(false, false);
+        if (picking) finish({ pick: false, live: false });
     });
 }

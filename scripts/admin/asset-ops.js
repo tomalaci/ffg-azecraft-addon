@@ -31,7 +31,7 @@ function ownSource(doc) {
     return source;
 }
 
-function relinkableSource(doc) {
+function sourceWithoutMeasuredFiles(doc) {
     const source = ownSource(doc);
     if (source.flags?.[MODULE_ID]?.perfReport) {
         source.flags = { ...source.flags, [MODULE_ID]: { ...source.flags[MODULE_ID] } };
@@ -49,7 +49,7 @@ export function findReferences(paths) {
     const wanted = paths.map(decodePath);
     const result = new Map(wanted.map(path => [path, []]));
     for (const doc of allDocuments()) {
-        const source = relinkableSource(doc);
+        const source = sourceWithoutMeasuredFiles(doc);
         const text = JSON.stringify(source);
         for (const path of wanted) {
             if (!mentionsPath(text, path)) continue;
@@ -130,16 +130,20 @@ function settingReferences(path) {
     return labels;
 }
 
-async function relinkSettings(oldPath, newPath) {
-    const art = game.settings.get(MODULE_ID, "defaultActorArt") ?? {};
-    const { data, changed } = replacePathDeep(art, oldPath, newPath);
-    if (changed.length) await game.settings.set(MODULE_ID, "defaultActorArt", data);
+async function forgetImageCopy(path) {
     const copies = { ...(game.settings.get(MODULE_ID, "imageCopies") ?? {}) };
-    const key = Object.keys(copies).find(k => decodePath(k) === decodePath(oldPath));
+    const key = Object.keys(copies).find(k => decodePath(k) === decodePath(path));
     if (key) {
         delete copies[key];
         await game.settings.set(MODULE_ID, "imageCopies", copies);
     }
+}
+
+async function relinkSettings(oldPath, newPath) {
+    const art = game.settings.get(MODULE_ID, "defaultActorArt") ?? {};
+    const { data, changed } = replacePathDeep(art, oldPath, newPath);
+    if (changed.length) await game.settings.set(MODULE_ID, "defaultActorArt", data);
+    await forgetImageCopy(oldPath);
 }
 
 export async function relink(oldPath, newPath) {
@@ -149,7 +153,7 @@ export async function relink(oldPath, newPath) {
     for (const { doc } of refs) {
         if (!doc) continue;
         try {
-            const source = relinkableSource(doc);
+            const source = sourceWithoutMeasuredFiles(doc);
             const { data } = replacePathDeep(source, oldPath, newPath);
             const diff = foundry.utils.diffObject(source, data);
             if (!Object.keys(diff).length) continue;

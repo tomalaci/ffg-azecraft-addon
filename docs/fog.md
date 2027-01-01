@@ -19,7 +19,7 @@ on the canvas (again to go back to the tokens).
 - **Brush**: paint. The *Fog Brush* window sets the brush size and the opacity.
 - **Grid cells**: paint whole squares or hexes (not on gridless scenes).
 - **Room**: press where the party stands and drag outwards: it reveals what can be seen from there,
-  as far as you drag, stopped by walls. Open doors let it through; hold **Shift** to stop at them too.
+  as far as you drag, stopped by walls. Open doors stop it too; hold **Shift** to let it through them.
   **Expand** (shown with the room tool) reveals the whole room at one click instead.
 - **Polygon**: click the corners; click the first corner again, or double-click, to finish.
   Right-click cancels.

@@ -1,3 +1,5 @@
+import { BRUSH_TYPES } from "./fog-core.js";
+
 export const LEVELS = 20;
 export const TILE = 64;
 export const MAX_CELLS = 4_000_000;
@@ -221,14 +223,14 @@ export function paintShape(raster, stroke, { originX = 0, originY = 0, scaleX, s
     const ox = stroke.x ?? 0;
     const oy = stroke.y ?? 0;
     switch (stroke.shape) {
-        case 0:
+        case BRUSH_TYPES.ELLIPSE:
             paintEllipse(raster, px(ox), py(oy), stroke.width * scaleX, stroke.height * scaleY, level, touch);
             break;
-        case 1:
-        case 2:
+        case BRUSH_TYPES.BOX:
+        case BRUSH_TYPES.ROUNDED_RECT:
             paintRect(raster, px(ox), py(oy), px(ox + stroke.width), py(oy + stroke.height), level, touch);
             break;
-        case 3: {
+        case BRUSH_TYPES.POLYGON: {
             const v = stroke.vertices ?? [];
             const points = new Array(v.length);
             for (let i = 0; i < v.length; i += 2) {

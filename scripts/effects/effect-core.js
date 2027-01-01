@@ -49,11 +49,13 @@ export function targetSkills(spec, skills) {
     return skills.map(s => s.key);
 }
 
+const ADD_MODE = 2;
+
 export function effectChanges(spec, skills) {
     const changes = [];
     for (const skill of targetSkills(spec, skills)) {
         for (const [key, count] of Object.entries(spec.dice)) {
-            changes.push({ key: `system.skills.${skill}.${key}`, mode: 2, value: String(count) });
+            changes.push({ key: `system.skills.${skill}.${key}`, mode: ADD_MODE, value: String(count) });
         }
     }
     return changes;

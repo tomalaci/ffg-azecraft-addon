@@ -20,7 +20,9 @@ import {
     emptyDraft,
     iconSource,
     isWithinRoots,
+    keepTypedText,
     normalizeDraft,
+    plainText,
     searchProperties,
     similarItems,
     validateDraft
@@ -104,10 +106,6 @@ function tableChanges(values, properties) {
         if (["flat", "perRank", "min", "max"].some(field => entry[field] !== fallback[field])) changed.properties[key] = entry;
     }
     return changed;
-}
-
-function plainText(html) {
-    return String(html ?? "").replace(/<[^>]+>/g, " ").replace(/\[[A-Z]{2}\]/g, "").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
 }
 
 // A player's request runs with the GM's file permissions, so folders Foundry marks private are left out here.
@@ -409,7 +407,7 @@ export class ItemMakerApp extends SceneSpaceApp {
         if (!name) return;
         const value = input.type === "checkbox" ? input.checked : input.value;
         const next = normalize({ ...this.draft, [name]: value });
-        if (input.type === "text" || input.tagName === "TEXTAREA") next[name] = String(value).slice(0, input.maxLength > 0 ? input.maxLength : undefined);
+        keepTypedText(next, name, input);
         this.draft = next;
         if (name === "name") this.#showSimilar();
         else this.#showPrice();

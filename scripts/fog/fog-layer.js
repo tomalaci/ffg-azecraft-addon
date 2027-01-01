@@ -2,7 +2,7 @@
 
 import { Layout } from "./hexagons.js";
 import { BrushControls } from "./brush-controls.js";
-import { CWSPNoDoors } from "./clockwise-sweep.js";
+import { RoomSweep } from "./clockwise-sweep.js";
 import { pointsToPolygon } from "./fog-core.js";
 import { LEVELS, levelFromPercent } from "./fog-raster.js";
 import MaskLayer, { MODULE_ID, SETTINGS } from "./mask-layer.js";
@@ -470,8 +470,8 @@ export default class FogLayer extends MaskLayer {
         const origin = this.roomExpand || !this.roomOrigin ? { x: p.x, y: p.y } : this.roomOrigin;
         const radius = this.roomExpand ? undefined : Math.max(Math.abs(p.x - origin.x), Math.abs(p.y - origin.y));
         if (radius === 0) return [];
-        const shiftKey = event?.data?.originalEvent?.shiftKey ?? event?.shiftKey ?? false;
-        const sweep = CWSPNoDoors.create(origin, { type: "sight", radius, shiftKey });
+        const throughOpenDoors = event?.data?.originalEvent?.shiftKey ?? event?.shiftKey ?? false;
+        const sweep = RoomSweep.create(origin, { type: "sight", radius, throughOpenDoors });
         return Array.from(sweep.points);
     }
 

@@ -1,7 +1,7 @@
 import { registerRelay, request } from "./gm-relay.js";
 import { isVisibleTo } from "./market-listing.js";
 import { iconRoots, listIcons, propertyItems } from "../item-maker/item-maker.js";
-import { isWithinRoots, searchProperties, similarItems } from "../item-maker/item-maker-core.js";
+import { isWithinRoots, keepTypedText, plainText, searchProperties, similarItems } from "../item-maker/item-maker-core.js";
 import { resolveArt } from "../default-art/default-art-core.js";
 import {
     ARCS,
@@ -90,10 +90,6 @@ function worldWeapons() {
 
 function qualityList() {
     return propertyItems().map(item => ({ id: item.id, name: item.name }));
-}
-
-function plainText(html) {
-    return String(html ?? "").replace(/<[^>]+>/g, " ").replace(/\[[A-Z]{2}\]/g, "").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
 }
 
 function defaultPreview() {
@@ -288,7 +284,7 @@ function readField(app, root, input) {
         if (!field) return;
         const weapons = current.weapons.map((w, i) => (String(i) === index ? { ...w, [field]: value } : w));
         const next = normalize({ ...current, weapons });
-        if (input.type === "text") next.weapons[Number(index)][field] = String(value).slice(0, input.maxLength > 0 ? input.maxLength : undefined);
+        keepTypedText(next.weapons[Number(index)], field, input);
         state.draft = next;
         return;
     }
@@ -301,7 +297,7 @@ function readField(app, root, input) {
     const name = input.name;
     if (!name || !Object.hasOwn(current, name)) return;
     const next = normalize({ ...current, [name]: value });
-    if (input.type === "text" || input.tagName === "TEXTAREA") next[name] = String(value).slice(0, input.maxLength > 0 ? input.maxLength : undefined);
+    keepTypedText(next, name, input);
     state.draft = next;
     if (name === "name") showSimilar(root);
     if (name === "silhouette") {
