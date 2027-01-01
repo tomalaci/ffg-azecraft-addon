@@ -1,10 +1,3 @@
-/**
- * Default actor art: replaces the starwarsffg Star Wars placeholder portraits and tokens of new
- * actors with configurable art (by default the addon's abstract Mass Effect style tokens), and lets
- * the GM swap the placeholders on existing actors and placed tokens. See default-art-core.js for
- * what counts as a placeholder.
- */
-
 import {
     ART_TYPES,
     MODULE_ID,
@@ -23,7 +16,6 @@ const TEMPLATE = `modules/${MODULE_ID}/templates/default-art-config.hbs`;
 
 const { ApplicationV2, HandlebarsApplicationMixin, DialogV2 } = foundry.applications.api;
 
-/** An actor's art kind: its type, or the robot variant for mechs, drones and synthetics. */
 function kindOf(actor) {
     return artKind(actor?.type, isSynthetic(actor?.system?.biography, actor?.getFlag?.(MODULE_ID, "synthetic") ?? actor?.flags?.[MODULE_ID]?.synthetic));
 }
@@ -32,7 +24,6 @@ function readConfig() {
     return normalizeArtConfig(game.settings.get(MODULE_ID, SETTING));
 }
 
-/** Everything in the world still showing placeholder art, as updates ready to apply. */
 function findPlaceholders(config, previous = null) {
     const actors = [];
     for (const actor of game.actors) {
@@ -65,10 +56,6 @@ async function applyPlaceholders({ actors, tokens }) {
     for (const { scene, updates } of tokens) await scene.updateEmbeddedDocuments("Token", updates);
 }
 
-/**
- * Ask the GM whether to swap the placeholders found, and do it on confirmation.
- * @returns {Promise<boolean>} Whether anything was updated
- */
 async function offerReplacement(config, previous = null, { quietWhenNone = false } = {}) {
     const found = findPlaceholders(config, previous);
     const tokenCount = found.tokens.reduce((sum, entry) => sum + entry.updates.length, 0);
@@ -99,7 +86,6 @@ async function offerReplacement(config, previous = null, { quietWhenNone = false
     return true;
 }
 
-/** Admin Panel: count and (after confirmation) replace Star Wars placeholders with the configured art. */
 export function replacePlaceholderArt() {
     return offerReplacement(readConfig());
 }
@@ -124,7 +110,6 @@ export class DefaultArtConfig extends HandlebarsApplicationMixin(ApplicationV2) 
         footer: { template: "templates/generic/form-footer.hbs" }
     };
 
-    /** Unsaved edits survive re-renders (resets re-render the form). */
     #draft = null;
 
     async _prepareContext() {
@@ -148,7 +133,6 @@ export class DefaultArtConfig extends HandlebarsApplicationMixin(ApplicationV2) 
     _onChangeForm(formConfig, event) {
         super._onChangeForm(formConfig, event);
         this.#draft = this.#readForm();
-        // Keep the previews in step with the paths.
         for (const type of ART_TYPES) {
             const art = resolveArt(this.#draft, type);
             const images = this.element.querySelectorAll(`[data-preview="${type}"] img`);
@@ -188,7 +172,6 @@ export class DefaultArtConfig extends HandlebarsApplicationMixin(ApplicationV2) 
         this.#draft = null;
         if (foundry.utils.objectsEqual(previous, next)) return;
         await game.settings.set(MODULE_ID, SETTING, next);
-        // Actors still showing the old default art are offered the new one.
         await offerReplacement(next, previous, { quietWhenNone: true });
     }
 }
@@ -211,7 +194,7 @@ export function initDefaultArt() {
 
     Hooks.once("setup", () => foundry.applications.handlebars.loadTemplates([TEMPLATE]));
 
-    // Runs after the system's _preCreate has filled in its Star Wars placeholder.
+    // Foundry calls this hook after the system's _preCreate, which has already set its placeholder art.
     Hooks.on("preCreateActor", (actor, data, options, userId) => {
         if (userId !== game.user.id) return;
         const update = placeholderUpdate({ type: kindOf(actor), img: actor.img, token: actor.prototypeToken?.texture?.src }, readConfig());

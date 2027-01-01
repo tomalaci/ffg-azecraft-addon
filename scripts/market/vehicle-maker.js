@@ -1,15 +1,3 @@
-/**
- * Market › Vehicle Maker: anyone can make a vehicle (starwarsffg actor type "vehicle") with its
- * stats, ship weapons (fire arcs, damage, critical rating, range, qualities from the world's item
- * properties, special) and an icon from the icon folders GMs allow. It can start from a world
- * vehicle, and weapons can be copied from world ship weapons. New vehicles go to the Actor folder
- * "Vehicle Maker › <creator's name>", owned by their creator and visible to everyone.
- *
- * Players may not create world Actors, so their requests go over the module socket to the active
- * GM's client (gm-relay.js), which builds the vehicle from the form's plain values
- * (vehicle-maker-core.js; nothing a client sends is used as Actor data directly).
- */
-
 import { registerRelay, request } from "./gm-relay.js";
 import { isVisibleTo } from "./market-listing.js";
 import { iconRoots, listIcons, propertyItems } from "../item-maker/item-maker.js";
@@ -42,29 +30,18 @@ const MODULE_ID = "ffg-azecraft-addon";
 const FOLDER_FLAG = "vehicleMakerFolder";
 const ACTOR_FLAG = "vehicleMaker";
 const DEFAULT_ART_SETTING = "defaultActorArt";
-/** Icons shown at once in a folder (the filter narrows the rest). */
 const ICON_LIMIT = 200;
 
 const ARC_LABELS = { fore: "Fore", aft: "Aft", port: "Port", starboard: "Starboard", dorsal: "Dorsal", ventral: "Ventral" };
 
-/**
- * This client's form and view state, kept across renders and while the window is closed (until the
- * vehicle is created or the form cleared).
- */
 const state = {
     draft: null,
     busy: "",
     picker: { open: false, root: null, path: null, dirs: [], files: [], filter: "", loading: false, error: "" },
     listings: new Map(),
-    /** The quality search being typed: the weapon row and its text. */
     qualitySearch: { index: -1, text: "" }
 };
 
-/* -------------------------------------------- */
-/*  Lists                                       */
-/* -------------------------------------------- */
-
-/** The world's vehicle weapon ranges (they depend on the system's range band setting), as {value, label}. */
 function rangeOptions() {
     const ranges = Object.values(CONFIG.FFG?.vehicle_ranges ?? {});
     if (!ranges.length) return VEHICLE_RANGES.map(value => ({ value, label: value }));
@@ -93,12 +70,10 @@ function setDraft(value) {
     state.draft = normalize(value);
 }
 
-/** World vehicles to start from (every one the GMs don't hide in the Market, as Foundry sends them all; only their stats are copied). */
 function worldVehicles() {
     return game.actors.filter(actor => actor.type === "vehicle" && isVisibleTo(actor, game.user)).sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** World ship weapons, then the ones on world vehicles (one per name), to copy into a weapon row. */
 function worldWeapons() {
     const seen = new Set();
     const pick = item => {
@@ -121,10 +96,6 @@ function plainText(html) {
     return String(html ?? "").replace(/<[^>]+>/g, " ").replace(/\[[A-Z]{2}\]/g, "").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
 }
 
-/**
- * What a vehicle without a chosen icon looks like: the default actor art (default-art.js swaps the
- * system's placeholder for it when the vehicle is created).
- */
 function defaultPreview() {
     try {
         return resolveArt(game.settings.get(MODULE_ID, DEFAULT_ART_SETTING), "vehicle")?.art || DEFAULT_VEHICLE_IMAGE;
@@ -138,25 +109,15 @@ function priceHint(silhouette) {
     return priceHintText(silhouette, vehicles);
 }
 
-/* -------------------------------------------- */
-/*  Creating (GM side)                          */
-/* -------------------------------------------- */
-
 const folderOf = path => String(path ?? "").split("/").slice(0, -1).join("/");
 
-/** The "Vehicle Maker" Actor folder and the creator's folder in it (GM). */
 async function makerFolder(user) {
     let root = game.folders.find(f => f.type === "Actor" && f.getFlag(MODULE_ID, FOLDER_FLAG) === "root");
     root ??= await Folder.implementation.create({ name: "Vehicle Maker", type: "Actor", color: "#1b3a57", sorting: "a", flags: { [MODULE_ID]: { [FOLDER_FLAG]: "root" } } });
-    // Found by its flag, wherever a GM moved it.
     const mine = game.folders.find(f => f.type === "Actor" && f.getFlag(MODULE_ID, FOLDER_FLAG) === user.id);
     return mine ?? Folder.implementation.create({ name: user.name, type: "Actor", folder: root.id, sorting: "a", flags: { [MODULE_ID]: { [FOLDER_FLAG]: user.id } } });
 }
 
-/**
- * The vehicle's image: from the allowed icon folders, the system's default, or the image of the
- * world vehicle the form started from. Anything else gives the default.
- */
 function vehicleImage(draft) {
     const img = draft.img;
     if (!img || img === DEFAULT_VEHICLE_IMAGE) return DEFAULT_VEHICLE_IMAGE;
@@ -165,14 +126,13 @@ function vehicleImage(draft) {
     return from?.type === "vehicle" && from.img === img ? img : DEFAULT_VEHICLE_IMAGE;
 }
 
-/** A weapon row's image: the one of the world ship weapon it was copied from, else the default. */
 function weaponImage(weapon) {
     if (!weapon.source) return DEFAULT_WEAPON_IMAGE;
     const source = fromUuidSync(weapon.source);
     return source?.documentName === "Item" && source.type === "shipweapon" && source.img ? source.img : DEFAULT_WEAPON_IMAGE;
 }
 
-/** Create a vehicle for `user` from a draft (GM side). Returns the new Actor. */
+// Runs on the GM's client for a player: nothing in the draft is trusted.
 async function createFor(rawDraft, user) {
     const draft = normalize(rawDraft);
     const errors = validateVehicleDraft(draft);
@@ -193,17 +153,11 @@ async function createFor(rawDraft, user) {
     return Actor.implementation.create(data);
 }
 
-/** Create a vehicle from a draft, on the active GM's client. Returns the new Actor. */
 async function createVehicle(draftData) {
     const { uuid } = await request("vehicleMakerCreate", { draft: draftData });
     return fromUuid(uuid);
 }
 
-/* -------------------------------------------- */
-/*  View                                        */
-/* -------------------------------------------- */
-
-/** Show a folder's icons: at once when listed before, otherwise when the listing arrives. */
 async function loadIcons(app, path) {
     const picker = state.picker;
     picker.error = "";
@@ -298,7 +252,6 @@ export async function vehicleContext(app) {
     };
 }
 
-/** Similarly named vehicles the user can see, under the name field. */
 function showSimilar(root) {
     const box = root.querySelector("[data-azvm-similar]");
     if (!box) return;
@@ -326,7 +279,6 @@ function showQualityResults(root, index, query) {
         <i class="fa-solid fa-plus" inert></i> ${escape(item.name)}</button></li>`).join("");
 }
 
-/** Read one field into the draft (no re-render, so focus and caret stay). */
 function readField(app, root, input) {
     const value = input.type === "checkbox" ? input.checked : input.value;
     const index = input.dataset.azvmWeapon;
@@ -336,7 +288,6 @@ function readField(app, root, input) {
         if (!field) return;
         const weapons = current.weapons.map((w, i) => (String(i) === index ? { ...w, [field]: value } : w));
         const next = normalize({ ...current, weapons });
-        // Keep exactly what is typed in text fields.
         if (input.type === "text") next.weapons[Number(index)][field] = String(value).slice(0, input.maxLength > 0 ? input.maxLength : undefined);
         state.draft = next;
         return;
@@ -373,14 +324,12 @@ export function bindVehicleMaker(app, root) {
         if (target.matches("[data-azvm-world-weapon]")) return addWorldWeapon(app, target.value);
         if (target.matches("[data-azvm-root]")) return openFolder(app, target.value, true);
         readField(app, root, target);
-        // Port and starboard defence come and go with the silhouette.
         if (target.name === "silhouette") app.render({ parts: ["body"] });
     });
     form.addEventListener("submit", event => event.preventDefault());
 
     for (const search of root.querySelectorAll("[data-azvm-quality-search]")) {
         const index = Number(search.dataset.azvmQualitySearch);
-        // The search keeps its text, results and focus across re-renders (e.g. an icon listing arriving).
         if (state.qualitySearch.index === index && state.qualitySearch.text) {
             search.value = state.qualitySearch.text;
             showQualityResults(root, index, search.value);
@@ -407,7 +356,6 @@ export function bindVehicleMaker(app, root) {
     showSimilar(root);
 }
 
-/** Fill the form from a world vehicle (its name only when none is typed). */
 function startFrom(app, id) {
     const actor = id ? game.actors.get(id) : null;
     if (!actor) return;
@@ -435,10 +383,6 @@ function updateWeapon(index, change) {
     const current = draft();
     setDraft({ ...current, weapons: current.weapons.map((w, i) => (i === index ? change(w) : w)) });
 }
-
-/* -------------------------------------------- */
-/*  Actions (this = the Market window)          */
-/* -------------------------------------------- */
 
 export const VEHICLE_ACTIONS = {
     vehicleTogglePicker() {
@@ -522,13 +466,8 @@ export const VEHICLE_ACTIONS = {
     }
 };
 
-/* -------------------------------------------- */
-/*  Setup                                       */
-/* -------------------------------------------- */
-
 export function initVehicleMaker(App) {
     registerRelay("vehicleMakerCreate", async (message, user) => ({ uuid: (await createFor(message.draft ?? {}, user)).uuid }));
-    // Folder listings are fetched again when the window reopens, so new icons show up.
     Hooks.on("closeApplicationV2", app => {
         if (app instanceof App) state.listings.clear();
     });

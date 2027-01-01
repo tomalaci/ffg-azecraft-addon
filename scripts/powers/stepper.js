@@ -1,10 +1,3 @@
-/**
- * Small −/+ buttons around number inputs (`<span class="az-stepper">`): power modifiers that may be
- * added several times (Range, Telekinesis Silhouette) in the roll dialog and the preset editor. The
- * buttons change the number within its min/max and fire the input's normal "change" event, so the
- * existing handlers see a typed value.
- */
-
 let installed = false;
 
 export function initSteppers() {

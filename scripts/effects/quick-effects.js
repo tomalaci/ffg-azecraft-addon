@@ -1,19 +1,3 @@
-/**
- * Quick effects from the mission dashboard: statuses (the system's, e.g. Disoriented or Boost Next
- * Check) and custom roll effects (dice on all / combat / power / chosen checks, for the next check,
- * this combat or until removed) on one character or the whole squad, without finding tokens.
- *
- * Effects are ordinary Active Effects, built like the system's statuses (see effect-core.js), so the
- * system's dice pools and its "next check" / "this combat" clean-up handle them. Anyone may add or
- * remove them on any squad member: changes to actors the user does not own go to the active GM over
- * the module socket. GMs can save custom effects as presets (world setting) for everyone.
- *
- * Squad conditions (world setting `squadConditions`) are effects that stay on every member of a squad
- * while they are on: the active GM's client keeps the members' effects in line with the list (when it
- * changes, when squads change, and when someone removes one), so switching one off or removing it
- * clears it from everybody, and new members get it.
- */
-
 import { DICE_FIELDS, DURATIONS, EFFECT_FLAG, SCOPES, conditionPlan, describeSpec, effectChanges, imagePath, isRemovableEffect, normalizeConditions, nextCheckUsedBy, normalizeSpec, relayedConditionOp, rolledSkillKey, relayedEffectOp, systemDuration } from "./effect-core.js";
 import { readSquads } from "../mission-dashboard/squads.js";
 
@@ -36,23 +20,13 @@ function skillList(actor) {
     })).sort((a, b) => a.label.localeCompare(b.label));
 }
 
-/* -------------------------------------------- */
-/*  Operations (run by an owner or the GM)      */
-/* -------------------------------------------- */
-
 const statusIds = () => new Set(CONFIG.statusEffects.map(status => status.id));
 
-/** Actor uuids of every squad's members (what the dashboard can change through the GM). */
 function squadMemberUuids() {
     return new Set(readSquads().flatMap(squad => squad.party.map(slot => slot.actorUuid)).filter(Boolean));
 }
 
-/**
- * A status as a quick effect: made from the system's status (its duration included), marked with the
- * squad group when added to several members, and never a duplicate of one the actor already has.
- * (Not toggleStatusEffect: that sees a squad condition with the same status as "already on", and adds
- * no group.)
- */
+// Not toggleStatusEffect: it takes a squad condition with the same status as already on.
 async function addStatus(actor, statusId, group) {
     const present = actor.effects.some(effect => effect.statuses.has(statusId) && !effect.getFlag(MODULE_ID, EFFECT_FLAG)?.condition);
     if (present) return;
@@ -70,7 +44,6 @@ async function perform(op) {
         } else if (op.kind === "custom") {
             const spec = normalizeSpec(op.spec);
             const changes = effectChanges(spec, skillList(actor));
-            // None of its checks among this character's skills: nothing to add (and nothing would use it up).
             if (!changes.length) continue;
             const data = {
                 name: spec.name || "Effect",
@@ -82,7 +55,7 @@ async function perform(op) {
             if (duration) data.system = { duration };
             await actor.createEmbeddedDocuments("ActiveEffect", [data]);
         } else if (op.kind === "remove") {
-            // Only what the cards offer to remove: statuses and quick effects, not conditions or purchases.
+            // A player's relayed request can name any effect id.
             const effect = actor.effects.get(op.effectId);
             if (effect && isRemovableEffect(effect, MODULE_ID)) await actor.deleteEmbeddedDocuments("ActiveEffect", [op.effectId]);
         } else if (op.kind === "removeGroup") {
@@ -92,15 +65,10 @@ async function perform(op) {
     }
 }
 
-/**
- * Run an operation: directly on actors this user owns, through the active GM for the others
- * (including squad members this user cannot see at all, which are not on this client).
- */
 export async function runEffectOp(op) {
     const owned = uuid => fromUuidSync(uuid, { strict: false })?.isOwner === true;
     const mine = op.actorUuids.filter(owned);
     const others = op.actorUuids.filter(uuid => !owned(uuid));
-    // The active GM's own changes queue behind the ones relayed to it.
     if (mine.length) {
         const task = () => perform({ ...op, actorUuids: mine });
         await (isActiveGM() ? queueGM(task, "Quick effect") : task());
@@ -113,7 +81,6 @@ export async function runEffectOp(op) {
     game.socket.emit(SOCKET, { type: "quickEffect", op: { ...op, actorUuids: others } });
 }
 
-/** A check was rolled (roll builder): use up the next-check quick effects on that skill. */
 function useUpNextCheck({ actor, skillName }) {
     if (actor?.documentName !== "Actor") return;
     const skills = Object.entries(actor.system?.skills ?? {}).map(([key, skill]) => ({
@@ -126,17 +93,13 @@ function useUpNextCheck({ actor, skillName }) {
     }
 }
 
-/** The active GM's changes to effects and conditions run one at a time (no lost updates). */
+// The active GM's own and relayed changes run one at a time, so none overwrites another.
 let gmQueue = Promise.resolve();
 
 function queueGM(task, label) {
     gmQueue = gmQueue.then(task).catch(error => console.warn(`Azecraft | ${label} failed`, error));
     return gmQueue;
 }
-
-/* -------------------------------------------- */
-/*  Squad conditions                            */
-/* -------------------------------------------- */
 
 export function readConditions() {
     return normalizeConditions(game.settings.get(MODULE_ID, CONDITIONS));
@@ -146,7 +109,6 @@ function isActiveGM() {
     return game.user.isGM && game.user === game.users.activeGM;
 }
 
-/** Change the list (active GM). `op`: {action: "add", condition} | {action: "toggle" | "remove", id}. */
 async function changeConditions(op) {
     let list = readConditions();
     if (op.action === "add") list = [...list, { ...op.condition, id: foundry.utils.randomID(), on: true }];
@@ -156,7 +118,6 @@ async function changeConditions(op) {
     await game.settings.set(MODULE_ID, CONDITIONS, normalizeConditions(list));
 }
 
-/** Add, switch on/off or remove a squad condition (anyone; players go through the active GM). */
 export async function runConditionOp(op) {
     if (isActiveGM()) return queueGM(() => changeConditions(op), "Squad condition");
     if (!game.users.activeGM) {
@@ -169,11 +130,9 @@ export async function runConditionOp(op) {
 async function conditionEffectData(condition, actor) {
     const flags = { [MODULE_ID]: { [EFFECT_FLAG]: { condition: condition.id, ...(condition.spec ? { spec: condition.spec } : {}) } } };
     if (condition.statusId) {
-        // A status removed from the system's list since the condition was made: skip it.
         if (!statusIds().has(condition.statusId)) return null;
         const effect = await ActiveEffect.implementation.fromStatusEffect(condition.statusId);
         const data = effect.toObject();
-        // A condition lasts until it is switched off, not for the next check or this combat.
         if (data.system) delete data.system.duration;
         delete data._id;
         return foundry.utils.mergeObject(data, { flags });
@@ -184,7 +143,6 @@ async function conditionEffectData(condition, actor) {
 let syncing = null;
 let syncAgain = false;
 
-/** Make the squads' members' effects match the conditions (active GM; coalesces bursts). */
 export function syncConditions() {
     if (!isActiveGM()) return;
     if (syncing) {
@@ -210,7 +168,6 @@ async function syncOnce() {
         if (effects.length) actorEffects[actor.uuid] = effects;
     }
     const plan = conditionPlan(conditions, squadMembers, actorEffects);
-    // One actor failing (deleted meanwhile, a bad status) must not stop the others.
     for (const { actorUuid, effectIds } of plan.remove) {
         try {
             const actor = fromUuidSync(actorUuid, { strict: false });
@@ -225,7 +182,6 @@ async function syncOnce() {
         try {
             const actor = fromUuidSync(actorUuid, { strict: false });
             if (actor?.documentName !== "Actor") continue;
-            // One by one: a condition Foundry refuses must not keep the member's other conditions away.
             for (const { conditionId } of entries) {
                 try {
                     const data = await conditionEffectData(conditions.find(c => c.id === conditionId), actor);
@@ -240,18 +196,10 @@ async function syncOnce() {
     }
 }
 
-/* -------------------------------------------- */
-/*  Presets                                     */
-/* -------------------------------------------- */
-
 function readPresets() {
     const presets = game.settings.get(MODULE_ID, PRESETS);
     return (Array.isArray(presets) ? presets : []).map(preset => ({ id: preset.id, img: preset.img, spec: normalizeSpec(preset.spec) }));
 }
-
-/* -------------------------------------------- */
-/*  Picker window                               */
-/* -------------------------------------------- */
 
 export class EffectPickerApp extends HandlebarsApplicationMixin(ApplicationV2) {
     static DEFAULT_OPTIONS = {
@@ -271,11 +219,6 @@ export class EffectPickerApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
     static PARTS = { body: { template: TEMPLATE } };
 
-    /**
-     * @param {{actors: Actor[], hidden?: string[], label: string, squad?: boolean, condition?: string}} target
-     *   `squad`: add to several members at once; `hidden`: uuids of squad members this user cannot
-     *   see (the GM adds the effect for them); `condition`: make a squad condition for that squad id.
-     */
     constructor(target, options = {}) {
         super(options);
         this.target = target;
@@ -307,7 +250,6 @@ export class EffectPickerApp extends HandlebarsApplicationMixin(ApplicationV2) {
                 ...this.target.actors.map(actor => ({ uuid: actor.uuid, name: actor.name, chosen: this.chosen.has(actor.uuid) })),
                 ...(this.target.hidden ?? []).map(uuid => ({ uuid, name: "Hidden member", chosen: this.chosen.has(uuid) }))
             ],
-            // A condition lasts until switched off, so not the system's next-check / this-combat statuses.
             statuses: CONFIG.statusEffects.filter(status => status.id !== "starwarsffg-defeated" && status.id !== "dead")
                 .filter(status => !condition || !status.system?.duration)
                 .map(status => ({ id: status.id, img: status.img, name: game.i18n.localize(status.name ?? status.label ?? status.id) })),
@@ -372,7 +314,6 @@ export class EffectPickerApp extends HandlebarsApplicationMixin(ApplicationV2) {
         return [...this.chosen];
     }
 
-    /** Make a squad condition from a status, preset or the custom effect, then close. */
     async #addCondition(data) {
         await runConditionOp({ action: "add", condition: { squadId: this.target.condition, ...data } });
         this.close();
@@ -441,7 +382,7 @@ export function initQuickEffects() {
     });
     Hooks.once("setup", () => foundry.applications.handlebars.loadTemplates([TEMPLATE]));
     Hooks.once("ready", () => {
-        // Foundry passes the real sender's id; requests are limited to what the dashboard can do.
+        // Any client can send any message: only senderId comes from Foundry, so the relayed*Op functions check the rest.
         game.socket.on(SOCKET, (message, senderId) => {
             if (!isActiveGM() || !game.users.get(senderId)) return;
             if (message?.type === "quickEffect") {
@@ -455,7 +396,6 @@ export function initQuickEffects() {
         });
         syncConditions();
     });
-    // Squad members changed, someone removed a condition's effect, or another GM took over.
     const onSetting = setting => {
         if (setting.key === `${MODULE_ID}.squads`) syncConditions();
     };

@@ -1,8 +1,4 @@
-/**
- * Manual fog brush window (GM): brush size (brush tool only) and opacity, with Reveal / Hide
- * shortcuts. Open while the fog controls are active; it cannot be closed by hand. Ported from Simple
- * Fog 1.4.4 (MIT, see LICENSE).
- */
+/* Ported from Simple Fog 1.4.4 (MIT, see LICENSE). */
 
 import { MODULE_ID, SETTINGS } from "./mask-layer.js";
 
@@ -28,7 +24,6 @@ export class BrushControls extends HandlebarsApplicationMixin(ApplicationV2) {
 
     _configureRenderOptions(options) {
         super._configureRenderOptions(options);
-        // Next to the scene navigation, like Foundry's own palettes.
         if (options.isFirstRender && ui.nav?.element) {
             const { right, top } = ui.nav.element.getBoundingClientRect();
             const scale = game.settings.get("core", "uiConfig")?.uiScale ?? 1;
@@ -43,7 +38,6 @@ export class BrushControls extends HandlebarsApplicationMixin(ApplicationV2) {
         return frame;
     }
 
-    /** Only the layer closes it (Escape does not). */
     async close(options = {}) {
         if (options.closeKey) return this;
         return super.close(options);
@@ -60,7 +54,6 @@ export class BrushControls extends HandlebarsApplicationMixin(ApplicationV2) {
     _onRender(context, options) {
         super._onRender(context, options);
         for (const input of this.element.querySelectorAll("input[type=range]")) {
-            // Live label while dragging; saved on release.
             input.addEventListener("input", () => this.#label(input));
             input.addEventListener("change", () => {
                 const key = input.name === "brushSize" ? SETTINGS.brushSize : SETTINGS.brushOpacity;
@@ -74,7 +67,6 @@ export class BrushControls extends HandlebarsApplicationMixin(ApplicationV2) {
         input.closest(".flexrow").querySelector(".range-value").textContent = `${input.value}${unit}`;
     }
 
-    /** Set the size or opacity from a key binding, updating the slider. */
     setValue(name, value) {
         const input = this.element?.querySelector(`input[name=${name}]`);
         if (input) {

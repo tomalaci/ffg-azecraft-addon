@@ -1,17 +1,3 @@
-/**
- * Campaign trackers: Reputation (Fame + factions) and Resources (Funds + raw materials).
- *
- * Funds are the Helping Hands company's money. Each character's own credits stay on their sheet
- * (the dashboard header sums them for the squad). The Funds entry keeps the id `credits` it had
- * when it was called Credits, so its history carries over.
- *
- * Storage per tracker: one JournalEntry in "Mission Dashboard › Trackers", referenced by a world
- * setting. Entry definitions (factions / resources) live in the Journal's flags. Every adjustment is
- * its own JournalEntryPage with structured flags, so two GMs adjusting at the same time create two
- * pages instead of overwriting one shared total. Totals are always derived by summing adjustments.
- * Ranges, caps and mechanical effects are deliberately not modelled.
- */
-
 import { MODULE_ID, OWNERSHIP, REASON_MAX_LENGTH, SCHEMA_VERSION, SETTINGS } from "./constants.js";
 import { ensureLedgerFolders } from "./ledgers.js";
 
@@ -23,11 +9,9 @@ export const FAME_LABEL = "Fame";
 const slug = name => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const defaults = names => names.map(name => (typeof name === "string" ? { id: slug(name), name, archived: false } : { ...name, archived: false }));
 
-/** The Resources entry for the company's money; called Credits before, hence the id. */
 export const FUNDS_ID = "credits";
 export const FUNDS_LABEL = "Funds";
 
-/** Tracker definitions. Default entries get stable ids derived from their names. */
 export const TRACKERS = {
     reputation: {
         key: "reputation",
@@ -59,11 +43,6 @@ export const TRACKERS = {
     }
 };
 
-/* -------------------------------------------- */
-/*  Pure logic                                  */
-/* -------------------------------------------- */
-
-/** Tracker flag data; `factions` is the pre-Resources name of `entries`. */
 export function normalizeTrackerData(raw, kind = "reputation") {
     const entries = Array.isArray(raw?.entries) ? raw.entries : Array.isArray(raw?.factions) ? raw.factions : [];
     const seen = new Set();
@@ -77,17 +56,12 @@ export function normalizeTrackerData(raw, kind = "reputation") {
     };
 }
 
-/**
- * Rename the Resources entry "Credits" (its old default name) to "Funds". Other names, e.g. one a GM
- * chose, are kept. Pure. Returns null when nothing changes.
- */
 export function renameCreditsToFunds(entries) {
     const index = entries.findIndex(e => e.id === FUNDS_ID && e.name.trim().toLowerCase() === "credits");
     if (index === -1) return null;
     return entries.map((e, i) => (i === index ? { ...e, name: FUNDS_LABEL } : e));
 }
 
-/** Adjustment flag data. `faction` targets (older pages) are read as entries. */
 export function normalizeAdjustment(raw) {
     if (!raw || typeof raw !== "object") return null;
 
@@ -116,10 +90,6 @@ export function targetKey(target) {
     return target.kind === "fame" ? "fame" : `entry:${target.id}`;
 }
 
-/**
- * Derive totals and history. Unknown entry ids (e.g. from a deleted definition) still count toward
- * a visible "unknown" row rather than silently vanishing.
- */
 export function computeStanding(trackerData, adjustments, { entryNoun = "faction" } = {}) {
     const tracker = normalizeTrackerData(trackerData);
     const totals = new Map([["fame", 0]]);
@@ -155,7 +125,6 @@ export function computeStanding(trackerData, adjustments, { entryNoun = "faction
     return { fame: totals.get("fame"), entries, history };
 }
 
-/** Validate a proposed adjustment. Returns a list of human-readable errors. */
 export function validateAdjustment({ target, delta, reason, correctsEventId = null }, trackerData, { hasFame = true, entryNoun = "faction" } = {}) {
     const errors = [];
     const tracker = normalizeTrackerData(trackerData);
@@ -186,10 +155,6 @@ function signed(delta) {
     return delta > 0 ? `+${amount}` : `−${amount}`;
 }
 
-/* -------------------------------------------- */
-/*  Foundry runtime                             */
-/* -------------------------------------------- */
-
 function definition(kind) {
     const tracker = TRACKERS[kind];
     if (!tracker) throw new Error(`Unknown tracker: ${kind}`);
@@ -204,7 +169,6 @@ export function getTrackerUuid(kind) {
     return game.settings.get(MODULE_ID, definition(kind).setting) || null;
 }
 
-/** The configured tracker Journal, if it exists. */
 export function getTracker(kind) {
     const uuid = getTrackerUuid(kind);
     if (!uuid) return null;
@@ -213,7 +177,6 @@ export function getTracker(kind) {
     return entry?.documentName === "JournalEntry" ? entry : null;
 }
 
-/** The tracker kind a Journal holds, if any. Pre-Resources ledgers had no kind: reputation. */
 export function trackerKind(entry) {
     const data = entry?.flags?.[MODULE_ID]?.[LEDGER_FLAG];
     return data ? data.kind ?? "reputation" : null;
@@ -223,7 +186,6 @@ export function findTrackerCandidates(kind) {
     return game.journal.filter(entry => trackerKind(entry) === kind);
 }
 
-/** View model for a tracker, filtered by what the current user can read. */
 export function buildStanding(kind) {
     const tracker = definition(kind);
     const uuid = getTrackerUuid(kind);
@@ -246,7 +208,6 @@ export function buildStanding(kind) {
     return { state: "ready", tracker, entry, ...standing };
 }
 
-/** Create a tracker Journal in "Mission Dashboard › Trackers", pre-filled with its default entries. */
 export async function createTracker(kind) {
     assertGM();
     const tracker = definition(kind);
@@ -268,11 +229,6 @@ export async function selectTracker(kind, uuid) {
     await game.settings.set(MODULE_ID, definition(kind).setting, uuid ?? "");
 }
 
-/**
- * First run (active GM only): create any tracker that was never set up, and move existing tracker
- * Journals into the Trackers folder. A configured tracker that was deleted is not silently
- * recreated; the tracker window offers to create or select one.
- */
 export async function ensureTrackers() {
     assertGM();
     const folders = await ensureLedgerFolders();
@@ -286,7 +242,6 @@ export async function ensureTrackers() {
     await renameFundsOnce();
 }
 
-/** Once per Resources tracker: its "Credits" entry becomes "Funds" (a GM may rename it back). */
 async function renameFundsOnce() {
     const entry = getTracker("resources");
     if (!entry || entry.getFlag(MODULE_ID, "fundsRenamed")) return;
@@ -304,7 +259,6 @@ function requireTracker(kind) {
     return entry;
 }
 
-/** Read-modify-write of entry definitions from the current document state, never from a stale form. */
 async function updateEntries(kind, mutate) {
     assertGM();
     const entry = requireTracker(kind);
@@ -334,10 +288,6 @@ export async function setEntryArchived(kind, id, archived) {
     await updateEntries(kind, entries => entries.map(e => (e.id === id ? { ...e, archived: Boolean(archived) } : e)));
 }
 
-/**
- * Record one adjustment as a new tracker page. `eventId` doubles as the page id, so a repeated
- * submission of the same dialog cannot create a second entry.
- */
 export async function recordAdjustment(kind, { eventId, target, delta, reason, sessionLabel = null, sceneUuid = null, correctsEventId = null }) {
     assertGM();
     const tracker = definition(kind);
@@ -367,7 +317,6 @@ export async function recordAdjustment(kind, { eventId, target, delta, reason, s
         correctsEventId
     };
 
-    // Readable page body is presentation only; totals come from the flags.
     const content = [
         `<p><strong>${escape(signed(delta))} ${escape(label)}</strong></p>`,
         `<p>${escape(cleanReason)}</p>`,

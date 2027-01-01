@@ -1,12 +1,3 @@
-/**
- * Quick effects on characters (pure rules, unit-tested): a custom roll effect described as
- * {dice, scope, duration} becomes Active Effect changes of the kind the system's own statuses use
- * (e.g. `system.skills.<skill>.boost` + 1, read by the dice pool builder), and a readable summary.
- * Durations use the system's: "once" (removed after the next check), "combat" (removed when the
- * combat ends), or none (until removed).
- */
-
-/** Dice fields of a skill the system's dice pool reads, with their labels and Foundry codes. */
 export const DICE_FIELDS = [
     { key: "boost", label: "Boost", code: "BO" },
     { key: "setback", label: "Setback", code: "SE" },
@@ -33,13 +24,11 @@ export const SCOPES = [
 
 const int = value => Math.max(0, Math.min(9, Math.trunc(Number(value) || 0)));
 
-/** An effect icon path Foundry accepts (an image file), or null. */
 export function imagePath(value) {
     if (typeof value !== "string" || value.length > 500 || value.trim() !== value) return null;
     return /^[^<>"\n\r\t]+\.(apng|avif|bmp|gif|jpe?g|png|svg|tiff?|webp)(\?[^<>"\s]*)?$/i.test(value) ? value : null;
 }
 
-/** A clean effect description: known dice fields with counts 1-9, a known scope and duration. */
 export function normalizeSpec(raw = {}) {
     const dice = {};
     for (const field of DICE_FIELDS) {
@@ -53,11 +42,6 @@ export function normalizeSpec(raw = {}) {
     return { name, dice, scope, skills, duration };
 }
 
-/**
- * The skills an effect applies to.
- * @param {object} spec  normalized
- * @param {{key: string, type: string}[]} skills  all skills, with the system's type ("Combat", "General", …)
- */
 export function targetSkills(spec, skills) {
     if (spec.scope === "skills") return skills.filter(s => spec.skills.includes(s.key)).map(s => s.key);
     if (spec.scope === "combat") return skills.filter(s => /combat/i.test(s.type)).map(s => s.key);
@@ -65,7 +49,6 @@ export function targetSkills(spec, skills) {
     return skills.map(s => s.key);
 }
 
-/** Active Effect changes (mode 2 = ADD) for an effect. */
 export function effectChanges(spec, skills) {
     const changes = [];
     for (const skill of targetSkills(spec, skills)) {
@@ -76,7 +59,6 @@ export function effectChanges(spec, skills) {
     return changes;
 }
 
-/** "+1 Boost, +1 Setback on combat checks · next check" */
 export function describeSpec(spec, skillLabels = {}) {
     const dice = DICE_FIELDS.filter(f => spec.dice[f.key])
         .map(f => (f.remove ? `−${spec.dice[f.key]} Setback` : f.key === "upgrades" ? `${spec.dice[f.key]}× upgrade` : `+${spec.dice[f.key]} ${f.label}`));
@@ -87,22 +69,13 @@ export function describeSpec(spec, skillLabels = {}) {
     return `${dice.length ? dice.join(", ") : "no dice"} on ${scope} · ${duration}`;
 }
 
-/**
- * The system's `system.duration` for an effect ("once" / "combat"), or undefined. The system deletes
- * every "once" effect after any roll, so only a next-check effect on all checks gets it; one on some
- * skills is used up by this module after a roll of one of them (see nextCheckUsedBy).
- */
+// The system deletes every "once" effect after any roll, whatever its skill; nextCheckUsedBy handles the others.
 export function systemDuration(spec) {
     if (spec.duration === "once") return spec.scope === "all" ? "once" : undefined;
     return spec.duration === "permanent" ? undefined : spec.duration;
 }
 
-/**
- * The key of the skill a roll is for: the roll builder knows only its name, which is the skill's key
- * or its label (as stored or translated).
- * @param {string[]} names  the roll's skill name, raw and translated
- * @param {{key: string, label: string, rawLabel?: string}[]} skills
- */
+// The system's roll builder knows only a skill name: the key, the stored label or the translated label.
 export function rolledSkillKey(names, skills) {
     const wanted = names.filter(name => typeof name === "string" && name);
     return skills.find(s => wanted.includes(s.key))?.key
@@ -110,23 +83,14 @@ export function rolledSkillKey(names, skills) {
         ?? null;
 }
 
-/** Whether a roll of a skill uses up a quick effect: a next-check effect on some skills, that one among them. */
 export function nextCheckUsedBy(effect, skillKey, moduleId) {
     const spec = effect.flags?.[moduleId]?.[EFFECT_FLAG]?.spec;
-    // 0.6.0 made them with the system's "once" (removed by the system after any roll).
     if (!skillKey || spec?.duration !== "once" || spec.scope === "all" || effect.system?.duration === "once") return false;
     return (effect.changes ?? []).some(change => String(change.key).startsWith(`system.skills.${skillKey}.`));
 }
 
 export const EFFECT_FLAG = "quickEffect";
 
-/**
- * Chips for a character card: statuses (the system's, e.g. Disoriented) and quick effects made
- * here; not item effects or the system's XP purchases.
- * @param {{id: string, name: string, img: string, disabled?: boolean, statuses?: Iterable<string>,
- *          flags?: object, system?: object}[]} effects
- * @param {string} moduleId
- */
 export function effectChips(effects, moduleId) {
     const chips = [];
     for (const effect of effects ?? []) {
@@ -148,10 +112,6 @@ export function effectChips(effects, moduleId) {
     return chips;
 }
 
-/**
- * Squad-wide effects: quick effects applied to several members at once share a group id. One entry
- * per group, with how many members have it.
- */
 export function squadGroups(cardChips) {
     const groups = new Map();
     for (const chips of cardChips) {
@@ -165,17 +125,8 @@ export function squadGroups(cardChips) {
     return [...groups.values()];
 }
 
-/* -------------------------------------------- */
-/*  Squad conditions                            */
-/* -------------------------------------------- */
-
 const cleanId = value => (typeof value === "string" && /^[\w-]{1,64}$/.test(value) ? value : null);
 
-/**
- * A squad condition: an effect that stays on every member of a squad while it is on (a hazardous
- * environment, a squad-wide buff), switched on and off or removed in one place. It is either one of
- * the system's statuses (`statusId`) or a custom effect (`spec`, always until removed).
- */
 export function normalizeCondition(raw = {}) {
     const id = cleanId(raw.id);
     const squadId = cleanId(raw.squadId);
@@ -199,14 +150,6 @@ export function normalizeConditions(raw) {
     return (Array.isArray(raw) ? raw : []).map(normalizeCondition).filter(c => c && !seen.has(c.id) && seen.add(c.id));
 }
 
-/**
- * What to change so that every member of a squad has each of its conditions that are on, and
- * nobody keeps one that is off, removed, or from a squad they left.
- * @param {object[]} conditions  normalized
- * @param {Record<string, string[]>} squadMembers  squad id → member actor uuids
- * @param {Record<string, {id: string, condition: string}[]>} actorEffects  actor uuid → its condition effects
- * @returns {{create: {actorUuid: string, conditionId: string}[], remove: {actorUuid: string, effectIds: string[]}[]}}
- */
 export function conditionPlan(conditions, squadMembers, actorEffects) {
     const wanted = new Map();
     for (const condition of conditions) {
@@ -232,21 +175,11 @@ export function conditionPlan(conditions, squadMembers, actorEffects) {
     return { create, remove };
 }
 
-/** A condition's hover text. */
 export function describeCondition(condition) {
     const what = condition.spec ? describeSpec(condition.spec).replace(/ · [^·]+$/, "") : "status";
     return `${condition.name}: ${what}, on every squad member${condition.on ? "" : " (off)"}`;
 }
 
-/* -------------------------------------------- */
-/*  What the GM accepts from other users        */
-/* -------------------------------------------- */
-
-/**
- * Whether an effect may be removed through the dashboard: a status or a quick effect shown on a
- * card, but not a squad condition's effect (switched off or removed in the squad strip) and not an
- * item effect or XP purchase (no status, no quick-effect flag).
- */
 export function isRemovableEffect(effect, moduleId) {
     const quick = effect?.flags?.[moduleId]?.[EFFECT_FLAG];
     if (quick?.condition) return false;
@@ -255,12 +188,6 @@ export function isRemovableEffect(effect, moduleId) {
 
 const EFFECT_KINDS = new Set(["status", "custom", "remove", "removeGroup"]);
 
-/**
- * A quick-effect operation another user asked the active GM to run, limited to what the dashboard
- * can do: squad members only, known statuses, known kinds. Returns the operation to run, or null.
- * @param {object} op
- * @param {{members: Set<string>, statusIds: Set<string>}} allowed  squad member actor uuids, status ids
- */
 export function relayedEffectOp(op, { members, statusIds }) {
     if (!op || !EFFECT_KINDS.has(op.kind)) return null;
     const actorUuids = [...new Set(Array.isArray(op.actorUuids) ? op.actorUuids : [])].filter(uuid => typeof uuid === "string" && members.has(uuid));
@@ -280,11 +207,6 @@ export function relayedEffectOp(op, { members, statusIds }) {
 
 const CONDITION_ACTIONS = new Set(["add", "toggle", "remove"]);
 
-/**
- * A squad-condition change another user asked for: a known action, an existing squad, a known status
- * (or a custom effect). Returns the change to make, or null.
- * @param {{squadIds: Set<string>, statusIds: Set<string>}} allowed
- */
 export function relayedConditionOp(op, { squadIds, statusIds }) {
     if (!op || !CONDITION_ACTIONS.has(op.action)) return null;
     if (op.action !== "add") return cleanId(op.id) ? { action: op.action, id: op.id } : null;

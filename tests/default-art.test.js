@@ -51,9 +51,7 @@ test("an empty token follows a replaced portrait", () => {
 
 test("chosen art is never replaced", () => {
     assert.equal(placeholderUpdate({ type: "rival", img: "worlds/me/boss.webp", token: "worlds/me/boss.webp" }, defaultArtConfig()), null);
-    // A generic token next to a chosen portrait is left for the system to handle.
     assert.equal(placeholderUpdate({ type: "rival", img: "worlds/me/boss.webp", token: MYSTERY_MAN }, defaultArtConfig()), null);
-    // ...but a Star Wars placeholder token is still swapped.
     assert.deepEqual(placeholderUpdate({ type: "rival", img: "worlds/me/boss.webp", token: systemDefaultArt("rival") }, defaultArtConfig()),
         { token: addonDefaultArt("rival") });
 });
@@ -88,7 +86,6 @@ test("mechs, drones and synthetics get the robot variant of their tier", async (
     assert.equal(artKind("vehicle", true), "vehicle");
     assert.equal(artKind("minion", false), "minion");
 
-    // A mech still showing the plain tier art (or the system's) gets the robot; chosen art stays.
     const robot = addonDefaultArt("rival-synthetic");
     assert.deepEqual(placeholderUpdate({ type: "rival-synthetic", img: addonDefaultArt("rival"), token: addonDefaultArt("rival") }, defaultArtConfig()), { img: robot, token: robot });
     assert.deepEqual(placeholderUpdate({ type: "rival-synthetic", img: systemDefaultArt("rival") }, defaultArtConfig()), { img: robot, token: robot });

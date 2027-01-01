@@ -1,16 +1,3 @@
-/**
- * Share archives: images and text shared with Share Image / Share Text are kept in the world (unless
- * the sharer unticks "Keep"), as pages of an archive Journal Entry in the "Shared Content" folder.
- * Images are stored inside the page (their data URL), so nothing is uploaded and deleting a page
- * frees the space. One archive is current (world setting); GMs can start a new one (e.g. per
- * session) or switch, and everyone can browse any archive.
- *
- * Players can read the archives but not write them, so pages are created and deleted by the active
- * GM's client (module socket), as the story points are, one request at a time. The sender is the user
- * Foundry reports for the socket message (not a field of the message). Deleting is allowed to the
- * author and GMs.
- */
-
 import { stripSecrets } from "./secrets.js";
 
 const MODULE_ID = "ffg-azecraft-addon";
@@ -27,26 +14,16 @@ function isActiveGM() {
     return game.user.isGM && game.user === game.users.activeGM;
 }
 
-/* -------------------------------------------- */
-/*  Reading                                     */
-/* -------------------------------------------- */
-
-/** Archive journals, newest first. */
 export function archives() {
     return game.journal.filter(entry => entry.getFlag(MODULE_ID, ARCHIVE_FLAG))
         .sort((a, b) => (b.getFlag(MODULE_ID, ARCHIVE_FLAG)?.created ?? 0) - (a.getFlag(MODULE_ID, ARCHIVE_FLAG)?.created ?? 0));
 }
 
-/** The archive new shares go to (null until the first one is made). */
 export function currentArchive() {
     const id = game.settings.get(MODULE_ID, CURRENT);
     return game.journal.get(id) ?? archives()[0] ?? null;
 }
 
-/**
- * The shares of an archive, newest first.
- * @param {"image"|"text"|null} kind
- */
 export function sharesIn(archive, kind = null) {
     if (!archive) return [];
     return archive.pages.contents
@@ -70,10 +47,6 @@ export function sharesIn(archive, kind = null) {
             };
         });
 }
-
-/* -------------------------------------------- */
-/*  Writing (active GM)                         */
-/* -------------------------------------------- */
 
 async function ensureFolder() {
     const existing = game.folders.find(folder => folder.type === "JournalEntry" && folder.getFlag(MODULE_ID, FOLDER_FLAG));
@@ -99,7 +72,6 @@ function pageContent({ kind, src, caption, html }) {
     return stripSecrets(String(html ?? ""));
 }
 
-/** A kept share with the same image or text (sharing it again moves it up instead of copying it). */
 function findSame(archive, share) {
     const content = pageContent(share);
     return archive.pages.find(page => {
@@ -123,7 +95,6 @@ async function store(share) {
     if (same) {
         const meta = same.getFlag(MODULE_ID, PAGE_FLAG);
         const update = { [`flags.${MODULE_ID}.${PAGE_FLAG}.time`]: Date.now() };
-        // A new caption replaces the old one (the author stays who first shared it).
         if (share.kind === "image" && share.caption && share.caption !== meta.caption) {
             update[`flags.${MODULE_ID}.${PAGE_FLAG}.caption`] = share.caption;
             update["text.content"] = pageContent(share);
@@ -149,11 +120,7 @@ async function remove(uuid, userId) {
     await page.delete();
 }
 
-/* -------------------------------------------- */
-/*  Requests (any user)                         */
-/* -------------------------------------------- */
-
-/** The active GM's archive writes run one at a time (no duplicate folders, archives or pages). */
+/** One write at a time: each checks for an existing folder, archive or page before creating it. */
 let queue = Promise.resolve();
 
 function queued(message, userId) {
@@ -171,7 +138,7 @@ function relay(type, data) {
     return null;
 }
 
-/** @param {string} userId  who asked (Foundry's sender id for socket messages) */
+/** @param {string} userId  Foundry's sender id, never a field of the message: deleting and new archives are authorized by it */
 function handle(message, userId) {
     if (message.type === "shareStore") return store({ ...message.share, author: userId });
     if (message.type === "shareDelete") return remove(message.uuid, userId);
@@ -179,29 +146,24 @@ function handle(message, userId) {
     return null;
 }
 
-/** Keep a share in the current archive. */
 export function keepShare(share) {
     return relay("shareStore", { share });
 }
 
-/** Delete a kept share (its author or a GM). */
 export function deleteShare(uuid) {
     return relay("shareDelete", { uuid });
 }
 
-/** Start a new archive and make it current (GMs). */
 export function newArchive(name) {
     if (!game.user.isGM) return null;
     return relay("shareNewArchive", { name });
 }
 
-/** Make an archive current (GMs). */
 export function setCurrentArchive(id) {
     if (game.user.isGM) return game.settings.set(MODULE_ID, CURRENT, id);
     return null;
 }
 
-/** Re-render share windows when archives change. */
 function refreshWindows() {
     for (const id of ["azecraft-share-image", "azecraft-share-text"]) foundry.applications.instances.get(id)?.render();
 }

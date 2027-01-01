@@ -1,10 +1,3 @@
-/**
- * Market › selling: what a character owns for a share of its price. Weapons, armour and gear it carries,
- * attachments bought for them, and vehicles and vehicle parts bought in the Market.
- *
- * Like buying, the active GM's client carries out each sale and checks it again there.
- */
-
 import { registerRelay } from "./gm-relay.js";
 import { announce, creditsFor, escape, money, settle, tradersOf, vehiclesOf } from "./market-accounts.js";
 import { priceOf } from "./market-core.js";
@@ -18,7 +11,7 @@ const CARRIED = ["weapon", "armour", "gear"];
 const isBought = data => Boolean(data.flags?.[MODULE_ID]?.[BOUGHT_FLAG]);
 const sumPrices = parts => parts.reduce((sum, part) => sum + priceOf(part), 0);
 
-/** Take an attachment off an item with the effects it brought, as the system's item sheet does. */
+// The system links an attachment's effects to it only by name: each is named after one of its attribute keys.
 async function removeAttachment(item, attachmentId) {
     const attachments = item.toObject().system.itemattachment;
     const removed = attachments.find(a => a._id === attachmentId);
@@ -28,7 +21,7 @@ async function removeAttachment(item, attachmentId) {
     await item.update({ system: { itemattachment: attachments.filter(a => a !== removed) } });
 }
 
-/** Delete a vehicle and its tokens, which would stay on the scenes without it. */
+// Foundry leaves a deleted actor's tokens on the scenes.
 async function removeVehicle(vehicle) {
     for (const scene of game.scenes) {
         const tokens = scene.tokens.filter(token => token.actorId === vehicle.id).map(token => token.id);
@@ -37,10 +30,6 @@ async function removeVehicle(vehicle) {
     await vehicle.delete();
 }
 
-/**
- * What a user can sell for a character: [{ id, group, name, price, extras, owned, remove(quantity) }].
- * `extras` is the price of the parts bought for it, which go with it.
- */
 function sellables(actor, user) {
     const list = [];
     const add = entry => list.push({ extras: 0, owned: 1, ...entry });
@@ -72,7 +61,7 @@ function sellables(actor, user) {
 
 const cleanCount = (entry, raw) => Math.min(entry.owned, Math.max(1, Math.trunc(Number(raw)) || 1));
 
-/** Carry out a sale for `user` (GM side); nothing in the request is trusted. Returns the text for the seller. */
+// Runs on the GM's client for a player: nothing in the request is trusted.
 async function sell({ actorId, entryId, quantity: rawQuantity, share: rawShare }, user) {
     if (!shopOpen() && !user.isGM) throw new Error("The Market is closed for selling right now.");
     const actor = tradersOf(user).find(a => a.id === actorId);
@@ -91,17 +80,12 @@ async function sell({ actorId, entryId, quantity: rawQuantity, share: rawShare }
     return { text: `${actor.name} sold ${what} ${paid}.` };
 }
 
-/* -------------------------------------------- */
-/*  Dialog                                      */
-/* -------------------------------------------- */
-
 function itemOptions(entries) {
     return Object.entries(Object.groupBy(entries, entry => entry.group)).map(([group, list]) => `<optgroup label="${group}">${list
         .map(e => `<option value="${escape(e.id)}">${escape(e.name)}${e.owned > 1 ? ` × ${e.owned}` : ""}: ${money(e.price)} credits</option>`)
         .join("")}</optgroup>`).join("");
 }
 
-/** Ask who sells what, how many and for what share of the price; then sell it. */
 export async function openSellDialog() {
     await tradeDialog({
         action: "sell",
@@ -120,7 +104,6 @@ export async function openSellDialog() {
             const entries = sellables(actor, game.user);
             fillSelect(entryId, actor.id, () => itemOptions(entries));
             const entry = entries.find(e => e.id === entryId.value);
-            // A new choice starts at one, not at the last one's quantity.
             if (quantity.dataset.entry !== entryId.value) {
                 quantity.dataset.entry = entryId.value;
                 quantity.value = 1;

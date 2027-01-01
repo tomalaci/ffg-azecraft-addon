@@ -1,19 +1,4 @@
-/**
- * Manual fog mask: the scene's fog as a grid of cells (fog-raster.js) shown through a fog colour
- * sprite (and an optional overlay image). Ported from Simple Fog 1.4.4 (MIT, see LICENSE), with the
- * storage and drawing reworked for big maps:
- *
- * - The fog is stored as tiles of cells; an action rewrites only the tiles it touched, in one scene
- *   update (Simple Fog rewrote its whole stroke history, twice, on every action).
- * - Loading decodes the tiles instead of replaying every stroke ever drawn.
- * - The cells are a small texture, blurred once into a mask texture when they change (Simple Fog
- *   blurred the full-canvas fog sprite on every frame).
- *
- * Undo is per GM and per session (the last 50 actions).
- *
- * Everything lives under this module's ids, so Simple Fog can stay active alongside: scene flags
- * `flags.ffg-azecraft-addon.fog.*`, settings `ffg-azecraft-addon.fog*`, layer `canvas.azecraftFog`.
- */
+/* Ported from Simple Fog 1.4.4 (MIT, see LICENSE), with the storage and drawing reworked. */
 
 import { BRUSH_TYPES } from "./fog-core.js";
 import {
@@ -36,13 +21,10 @@ export const SETTINGS = {
 };
 
 const UNDO_LIMIT = 50;
-/** Longest side of the mask texture, in pixels. */
 const MASK_MAX = 4096;
-/** Texture grey for each level. */
 const GREYS = Array.from({ length: LEVELS + 1 }, (_, level) => Math.round((level * 255) / LEVELS));
 const RASTER_PATH = `flags.${MODULE_ID}.${FLAG}.raster`;
 
-/** A per-scene fog value (flag). */
 export function sceneFlag(scene, name) {
     return scene?.getFlag(MODULE_ID, `${FLAG}.${name}`);
 }
@@ -52,9 +34,7 @@ export default class MaskLayer extends foundry.canvas.layers.InteractionLayer {
         super();
         this.dragStart = { x: 0, y: 0 };
         this.gridLayout = {};
-        // Strokes of the action in progress (cleared when it is stored).
         this.historyBuffer = [];
-        // Foundry expects interaction layers to have one.
         this.history = [];
         this.BRUSH_TYPES = BRUSH_TYPES;
     }
@@ -68,27 +48,18 @@ export default class MaskLayer extends foundry.canvas.layers.InteractionLayer {
 
     settings = game.settings.get(MODULE_ID, SETTINGS.config);
 
-    /** The cells of the viewed scene. */
     raster = null;
 
-    /** Tiles changed by the action in progress, with their stored text from before it (for undo). */
     #touched = new Map();
 
-    /** Tiles whose pixels need updating. */
     #dirty = new Set();
 
     #frame = null;
 
-    /** Undo entries: { sceneId, tiles: {key: text|null} } or { sceneId, raster: stored }. */
     #undo = [];
 
     #pixels = null;
 
-    /* -------------------------------------------- */
-    /*  Settings                                    */
-    /* -------------------------------------------- */
-
-    /** The scene's value, else the world default. */
     getSetting(name) {
         return sceneFlag(canvas.scene, name) ?? this.settings[name];
     }
@@ -105,7 +76,6 @@ export default class MaskLayer extends foundry.canvas.layers.InteractionLayer {
         return this.getSetting(game.user.isGM ? "gmColorTint" : "playerColorTint");
     }
 
-    /** The fog colour sprite and, for players, the fog over the padding around the scene. */
     get #colorTargets() {
         return [this.fogColorLayer, this.paddingLayer].filter(Boolean);
     }
@@ -118,7 +88,6 @@ export default class MaskLayer extends foundry.canvas.layers.InteractionLayer {
         return this.getSetting(game.user.isGM ? "fogImageOverlayGMAlpha" : "fogImageOverlayPlayerAlpha") / 100;
     }
 
-    /** Fade to `alpha` over the transition time (or set it at once). */
     async #fade(targets, alpha, skip, label) {
         const duration = !skip && this.getSetting("transition") ? this.getSetting("transitionSpeed") : 0;
         if (!duration) {
@@ -131,21 +100,14 @@ export default class MaskLayer extends foundry.canvas.layers.InteractionLayer {
         );
     }
 
-    /** @param alpha {Number} 0-100 */
     async setColorAlpha(alpha, skip = false) {
         return this.#fade(this.#colorTargets, alpha / 100, skip, "color");
     }
 
-    /** @param alpha {Number} 0-1 */
     async setFogImageOverlayAlpha(alpha, skip = false) {
         return this.#fade([this.fogImageOverlayLayer], alpha, skip, "overlay");
     }
 
-    /* -------------------------------------------- */
-    /*  Cells                                       */
-    /* -------------------------------------------- */
-
-    /** Cell size the scene asks for (precision, lined up with its grid). */
     desiredCellSize() {
         const { width, height } = canvas.dimensions.sceneRect;
         const gridSize = canvas.grid?.isGridless ? 0 : canvas.scene.grid.size;
@@ -158,10 +120,6 @@ export default class MaskLayer extends foundry.canvas.layers.InteractionLayer {
         return { cell, cols: Math.ceil(width / cell), rows: Math.ceil(height / cell) };
     }
 
-    /**
-     * The stored cells, at the scene's current precision and size. Returns whether they had to be
-     * converted (and so still need storing).
-     */
     #loadRaster() {
         const { cell, cols, rows } = this.#desiredShape();
         const stored = decodeRaster(sceneFlag(canvas.scene, "raster"));
@@ -177,7 +135,6 @@ export default class MaskLayer extends foundry.canvas.layers.InteractionLayer {
         return true;
     }
 
-    /** Whether the stored raster has the same shape as ours (else the next store writes all of it). */
     #storedMatches() {
         const stored = sceneFlag(canvas.scene, "raster");
         const r = this.raster;
@@ -189,7 +146,6 @@ export default class MaskLayer extends foundry.canvas.layers.InteractionLayer {
         return { originX: rect.x, originY: rect.y, scaleX: this.raster.cols / rect.width, scaleY: this.raster.rows / rect.height };
     }
 
-    /** Paint a stroke into the cells now; it is stored when the action ends (commitHistory). */
     renderBrush(stroke, save = true) {
         if (!this.raster) return;
         const scene = canvas.scene;
@@ -202,7 +158,6 @@ export default class MaskLayer extends foundry.canvas.layers.InteractionLayer {
         this.#scheduleRefresh();
     }
 
-    /** Store the tiles the action changed, in one scene update. */
     async commitHistory() {
         if (!this.#touched.size || !game.user.isGM) return;
         const touched = this.#touched;
@@ -210,7 +165,6 @@ export default class MaskLayer extends foundry.canvas.layers.InteractionLayer {
         this.historyBuffer = [];
         const scene = canvas.scene;
 
-        // A changed precision or scene size: store everything once.
         if (!this.#storedMatches()) {
             const before = sceneFlag(scene, "raster");
             this.#pushUndo({ sceneId: scene.id, raster: before ?? null });
@@ -241,7 +195,6 @@ export default class MaskLayer extends foundry.canvas.layers.InteractionLayer {
         await scene.update({ [`flags.${MODULE_ID}.${FLAG}.==raster`]: stored });
     }
 
-    /** Cover the whole scene with fog (or reveal all of it), as one undoable action. */
     async #fillAll(level) {
         if (!game.user.isGM) return;
         const scene = canvas.scene;
@@ -288,16 +241,11 @@ export default class MaskLayer extends foundry.canvas.layers.InteractionLayer {
         await scene.update(update);
     }
 
-    /** Foundry's undo key (Ctrl+Z) while this layer is active. */
     _onUndoKey() {
         this.undo();
         return true;
     }
 
-    /**
-     * Another user changed the stored cells: decode just the changed tiles, or all of them when
-     * the whole raster was replaced.
-     */
     applyStoredChange(fogChange) {
         if (!this.raster) return;
         const change = fogChange["==raster"] ?? fogChange.raster;
@@ -321,10 +269,6 @@ export default class MaskLayer extends foundry.canvas.layers.InteractionLayer {
         this.#markAllDirty();
     }
 
-    /* -------------------------------------------- */
-    /*  Textures                                    */
-    /* -------------------------------------------- */
-
     #markAllDirty() {
         this.#dirty.add("*");
         this.#scheduleRefresh();
@@ -338,7 +282,6 @@ export default class MaskLayer extends foundry.canvas.layers.InteractionLayer {
         });
     }
 
-    /** Copy the changed cells into the cell texture, then redraw (and blur) the mask once. */
     #refreshMask() {
         const r = this.raster;
         const border = this.#border;
@@ -358,7 +301,6 @@ export default class MaskLayer extends foundry.canvas.layers.InteractionLayer {
             this.#writePixels(x0 + border, y0 + border, x1 + border, y1 + border);
             edge ||= x0 === 0 || y0 === 0 || x1 === r.cols || y1 === r.rows;
         }
-        // The border repeats the edge cells, so the blur fades out beyond the scene, not inside it.
         if (edge && border) {
             const width = r.cols + 2 * border;
             const height = r.rows + 2 * border;
@@ -371,7 +313,6 @@ export default class MaskLayer extends foundry.canvas.layers.InteractionLayer {
         canvas.app.renderer.render(this.cellSprite, { renderTexture: this.maskTexture, clear: true });
     }
 
-    /** Cell-texture pixels [x0, x1) x [y0, y1) from the cells (border pixels from the nearest edge cell). */
     #writePixels(x0, y0, x1, y1) {
         const r = this.raster;
         const border = this.#border;
@@ -390,14 +331,12 @@ export default class MaskLayer extends foundry.canvas.layers.InteractionLayer {
         this.cellContext.putImageData(this.#pixels, 0, 0, x0, y0, x1 - x0, y1 - y0);
     }
 
-    /** Scene pixels per mask texel: fine enough for the cells and the blur, at most MASK_MAX wide. */
     #texelSize() {
         const { width, height } = canvas.dimensions.sceneRect;
         const blur = this.getSetting("blurEnable") ? Math.max(1, this.getSetting("blurRadius")) : Infinity;
         return Math.max(1, Math.min(this.raster.cell, blur) / 2, width / MASK_MAX, height / MASK_MAX);
     }
 
-    /** Extra cells around the edges of the cell texture (enough for the blur to fade out in). */
     #border = 0;
 
     #buildTextures() {
@@ -428,7 +367,7 @@ export default class MaskLayer extends foundry.canvas.layers.InteractionLayer {
             const blur = new PIXI.filters.BlurFilter(strength, this.getSetting("blurQuality"));
             blur.padding = 0;
             blur.repeatEdgePixels = true;
-            // Blur the whole sprite (border included), not only the part inside the mask texture.
+            // PIXI's autoFit would clip the sprite's border to the mask texture before blurring.
             blur.autoFit = false;
             this.cellSprite.filters = [blur];
         }
@@ -447,10 +386,6 @@ export default class MaskLayer extends foundry.canvas.layers.InteractionLayer {
         this.cellSprite = this.cellTexture = this.cellCanvas = this.cellContext = null;
         this.#pixels = null;
     }
-
-    /* -------------------------------------------- */
-    /*  Shapes for previews                         */
-    /* -------------------------------------------- */
 
     brush({ alpha = 1, fill, height, shape, vertices, visible = true, width, x, y, zIndex }) {
         const brush = new PIXI.Graphics();
@@ -471,11 +406,6 @@ export default class MaskLayer extends foundry.canvas.layers.InteractionLayer {
         return brush;
     }
 
-    /* -------------------------------------------- */
-    /*  Drawing                                     */
-    /* -------------------------------------------- */
-
-    /** Show or hide this scene's fog for everyone. */
     async toggle() {
         const visible = !this.getSetting("visible");
         this.visible = visible;
@@ -485,7 +415,6 @@ export default class MaskLayer extends foundry.canvas.layers.InteractionLayer {
     async _draw() {
         this.visible = Boolean(this.getSetting("visible"));
         this.sortableChildren = true;
-        // Escape on the canvas opens the menu.
         this._controlled = {};
         const rect = canvas.dimensions.sceneRect;
 
@@ -499,7 +428,6 @@ export default class MaskLayer extends foundry.canvas.layers.InteractionLayer {
         this.fogColorLayer.zIndex = 5000;
         this.fogColorLayer.mask = this.maskSprite;
 
-        // Players also get fog over the padding around the scene (never revealed).
         this.paddingLayer = null;
         if (!game.user.isGM) {
             const all = canvas.dimensions.rect;
@@ -513,7 +441,6 @@ export default class MaskLayer extends foundry.canvas.layers.InteractionLayer {
 
         const converted = this.#loadRaster();
         this.#buildTextures();
-        // The active GM stores a precision or size change right away; others store it with their next action.
         if (converted && game.user === game.users.activeGM) {
             this.#writeRaster(canvas.scene, encodeRaster(this.raster));
         }

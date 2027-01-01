@@ -1,7 +1,3 @@
-/**
- * Mission dashboard entry point: settings, templates, integration points and the public API.
- */
-
 import { MODULE_ID, SETTINGS, TEMPLATE_ROOT } from "./constants.js";
 import { isDashboardEnabled, setDashboardEnabled } from "./dashboard-state.js";
 import { DashboardController } from "./controller.js";
@@ -10,7 +6,7 @@ import { ensureLedgerFolders } from "./ledgers.js";
 import { ensureSquads } from "./squads.js";
 import { ensureTrackers } from "./trackers.js";
 
-// Keys are Handlebars partial names; most partials are referenced by their path.
+// Foundry's loadTemplates registers each key as a Handlebars partial name.
 const TEMPLATES = Object.fromEntries(
     ["frame", "dividers", "header", "rail", "card", "mission", "intel", "dashboard-config", "campaign", "help"]
         .map(name => `${TEMPLATE_ROOT}/${name}.hbs`)
@@ -23,7 +19,6 @@ TEMPLATES["azd-ledger-bar"] = `${TEMPLATE_ROOT}/ledger-bar.hbs`;
 let controller = null;
 
 function registerSettings() {
-    // Client scope: stored per browser, so one person's choice never affects anyone else.
     game.settings.register(MODULE_ID, SETTINGS.hidden, {
         name: "Hide mission dashboard",
         hint: "Hide the mission dashboard on this computer. The Dashboard button next to the Scene list shows it again.",
@@ -37,7 +32,6 @@ function registerSettings() {
         }
     });
 
-    // Superseded by the rail level; read once to carry a choice over (see migrateCompact).
     game.settings.register(MODULE_ID, SETTINGS.compact, {
         name: "Mission dashboard compact cards (legacy)",
         scope: "client",
@@ -46,7 +40,6 @@ function registerSettings() {
         default: "auto"
     });
 
-    // The squad rail's size, changed with the arrows at the top of the rail.
     game.settings.register(MODULE_ID, SETTINGS.railLevel, {
         name: "Squad rail size",
         hint: "Also changed with the arrows at the top of the squad rail. Auto uses compact cards on small screens.",
@@ -61,7 +54,6 @@ function registerSettings() {
         }
     });
 
-    // The mission panels' size (1 normal, 2 half the screen, 3 up to the top bar).
     game.settings.register(MODULE_ID, SETTINGS.ledgerLevel, {
         name: "Mission panel size",
         scope: "client",
@@ -74,8 +66,6 @@ function registerSettings() {
         }
     });
 
-    // Text size in the Current Mission and Key Intel panels, also set with the bars beside the
-    // panel size arrows.
     game.settings.register(MODULE_ID, SETTINGS.ledgerFont, {
         name: "Mission panel text size",
         hint: "Text size in Current Mission and Key Intel. Also changed with the A / A bars next to the panel size arrows.",
@@ -98,7 +88,6 @@ function registerSettings() {
         onChange: () => controller?.app?.applyPreferences()
     });
 
-    // Relative widths of the Current mission / Key intel tabs, set by dragging the divider.
     game.settings.register(MODULE_ID, SETTINGS.columns, {
         name: "Mission tab widths",
         scope: "client",
@@ -120,7 +109,6 @@ function registerSettings() {
         }
     });
 
-    // World scope: the campaign dashboard shown on every Scene that has no config of its own.
     game.settings.register(MODULE_ID, SETTINGS.showOnAllScenes, {
         name: "Show mission dashboard on every Scene",
         hint: "Show the campaign dashboard on all Scenes, including new ones. A GM can still hide it on a single Scene in its dashboard configuration. When off, it only shows on Scenes where a GM enabled it.",
@@ -131,7 +119,6 @@ function registerSettings() {
         onChange: () => controller?.sync()
     });
 
-    // Superseded by squads; read once to create the first squad (see ensureSquads).
     game.settings.register(MODULE_ID, SETTINGS.campaignDashboard, {
         name: "Campaign dashboard (legacy)",
         scope: "world",
@@ -140,7 +127,6 @@ function registerSettings() {
         default: {}
     });
 
-    // World scope: squads and the squad every Scene shows. Changes re-sync every client.
     game.settings.register(MODULE_ID, SETTINGS.squads, {
         name: "Mission dashboard squads",
         scope: "world",
@@ -159,7 +145,6 @@ function registerSettings() {
         onChange: () => controller?.sync()
     });
 
-    // Client scope: the ledger this browser last chose per squad and tab (with the squad's revision).
     game.settings.register(MODULE_ID, SETTINGS.ledgerChoices, {
         name: "Last active mission ledgers",
         scope: "client",
@@ -169,7 +154,6 @@ function registerSettings() {
         onChange: () => controller?.refresh("mission", "intel", "header")
     });
 
-    // World scope: the Reputation and Resources tracker Journals shared by every GM and Scene.
     for (const [key, name] of [[SETTINGS.ledger, "Reputation tracker"], [SETTINGS.resourcesLedger, "Resources tracker"]]) {
         game.settings.register(MODULE_ID, key, {
             name,
@@ -195,7 +179,6 @@ function registerKeybindings() {
 }
 
 function registerIntegrations() {
-    // Scene directory: enable/disable and configure.
     Hooks.on("getSceneContextOptions", (_app, options) => {
         const sceneFrom = li => game.scenes.get(li.closest("[data-entry-id]")?.dataset.entryId);
 
@@ -220,7 +203,6 @@ function registerIntegrations() {
         });
     });
 
-    // Scene configuration window: header menu entry opening the dashboard configuration.
     Hooks.on("getHeaderControlsSceneConfig", (app, controls) => {
         if (!game.user.isGM) return;
         controls.push({
@@ -232,7 +214,6 @@ function registerIntegrations() {
     });
 }
 
-/** The earlier compact cards choice (Always / Never) becomes the rail level, once per browser. */
 async function migrateCompact() {
     const compact = game.settings.get(MODULE_ID, SETTINGS.compact);
     if (compact === "auto") return;
@@ -254,7 +235,6 @@ export function initMissionDashboard() {
 
     Hooks.once("ready", migrateCompact);
 
-    // First-run setup, by the active GM only: Journal folders, the first squad, and the trackers.
     Hooks.once("ready", async () => {
         if (!game.users.activeGM?.isSelf) return;
         try {
@@ -271,15 +251,11 @@ export function initMissionDashboard() {
         ...(module.api ?? {}),
         missionDashboard: {
             controller,
-            /** Open the configuration for a Scene (defaults to the viewed Scene). GM only. */
             configure: (scene = game.scenes.viewed) => controller.openConfig(scene),
-            /** Enable the dashboard on a Scene. GM only. */
             enable: (scene = game.scenes.viewed) => setDashboardEnabled(scene, true),
             disable: (scene = game.scenes.viewed) => setDashboardEnabled(scene, false),
-            /** Open a tracker window: "reputation" (default) or "resources". */
             openTracker: kind => controller.openTracker(kind),
             openCampaign: () => controller.openTracker("reputation"),
-            /** Open the help window, optionally at a section such as "gm-quick-start". */
             openHelp: section => DashboardHelpApp.open(section),
             refresh: () => controller.sync()
         }

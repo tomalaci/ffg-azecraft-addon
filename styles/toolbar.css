@@ -1,5 +1,3 @@
-/* Azecraft toolbar right of the scene list and the squad column (scripts/toolbar/toolbar.js). */
-
 #azecraft-toolbar {
     position: fixed;
     z-index: 5;
@@ -44,12 +42,10 @@
     color: #72d4ff;
 }
 
-/* Narrow screens: icons (and state) only; the label stays in the tooltip. */
 #azecraft-toolbar.aztb--compact .aztb-button > span:not(.aztb-state) {
     display: none;
 }
 
-/* On/off indicator (Dashboard) and counts (Players). */
 #azecraft-toolbar .aztb-state {
     padding: 0 4px;
     border: 1px solid currentColor;
@@ -62,7 +58,6 @@
 #azecraft-toolbar .aztb-state--off,
 #azecraft-toolbar .aztb-state--n\/a { color: #95a6ba; }
 
-/* Foundry's player list: hidden, dropped down under the Players button while open. */
 body.aztb-players-managed:not(.aztb-players-open) #players {
     display: none !important;
 }

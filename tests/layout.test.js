@@ -5,7 +5,7 @@ import { FONT_SCALES, clampColumns, computeLayout, fontScale, frameWindow, moveD
 
 const rect = (left, top, width, height) => ({ left, top, width, height, right: left + width, bottom: top + height });
 
-// Rects measured from the local Foundry 13.351 UI at 1920x1080 with the sidebar expanded.
+// Measured in Foundry 13.351 at 1920x1080 with the sidebar expanded.
 const desktop = {
     width: 1920,
     height: 1080,
@@ -27,7 +27,6 @@ test("desktop layout clears the core UI and is not compact", () => {
     assert.equal(values["--azd-rail-bottom"], "127px");
     assert.equal(values["--azd-right"], "360px");
     assert.equal(values["--azd-bottom"], "84px");
-    // Hidden-mode restore button: top of the screen, right of the scene navigation.
     assert.equal(values["--azd-toggle-left"], "316px");
     assert.equal(values["--azd-toggle-top"], "16px");
 });
@@ -59,7 +58,6 @@ test("rail levels: 1 is two thirds of compact; the earlier level 4 is the normal
 
 test("panel levels: half the screen, then up to the top bar", () => {
     assert.equal(computeLayout(desktop, { ledgerLevel: 2 }).values["--azd-mission-height"], "456px");
-    // 1080 - hotbar inset 84 - top 56; with the toolbar (bottom 50, 34 high): a tab height below it, 1080 - 84 - 92
     assert.equal(computeLayout(desktop, { ledgerLevel: 3 }).values["--azd-mission-height"], "940px");
     assert.equal(computeLayout({ ...desktop, toolbar: rect(544, 16, 900, 34) }, { ledgerLevel: 3 }).values["--azd-mission-height"], "904px");
     assert.equal(computeLayout(desktop, { railLevel: 1, ledgerLevel: 3 }).ledgerLevel, 3);
@@ -89,15 +87,12 @@ test("missing UI elements fall back to small margins", () => {
 
 test("the frame window is the map area between the rail, bottom bar and sidebar", () => {
     const view = frameWindow(desktop);
-    // rail 100 + 420 + gap 12; sidebar starts at 1572; bottom bar = hotbar inset 84 + panels 220 + gap 12
     assert.deepEqual(view, { left: 532, top: 0, right: 1572, bottom: 764 });
 });
 
 test("framed: the squad column runs down to the story point bar in the corner", () => {
-    // The bar (destiny rect) tops out at 978; the player list above it is hidden in practice.
     const { values } = computeLayout({ ...desktop, players: null });
     assert.equal(values["--azd-rail-bottom"], "110px");
-    // Nothing docked bottom-left: hotbar inset 84 + mission panels 220 = 304, the top of the tabs.
     assert.equal(computeLayout({ ...desktop, players: null, destiny: null }).values["--azd-rail-bottom"], "304px");
     assert.equal(computeLayout({ ...desktop, players: null, destiny: null }, { missionCollapsed: true }).values["--azd-rail-bottom"], "118px");
 });
@@ -107,9 +102,7 @@ const near = (actual, expected) => actual.forEach((v, i) => assert.ok(Math.abs(v
 test("mission tabs default to equal widths and keep a minimum width", () => {
     near(clampColumns(undefined, 900), [450, 450]);
     near(clampColumns([0.9, 0.1], 900), [720, 180]);
-    // Too narrow for the minimum: equal split rather than overflow.
     near(clampColumns([0.9, 0.1], 300), [150, 150]);
-    // Saved widths of the earlier three tabs: equal widths.
     near(clampColumns([0.5, 0.25, 0.25], 900), [450, 450]);
 });
 
@@ -122,7 +115,6 @@ test("dragging the divider trades width between the two tabs, within limits", ()
 
 test("the mission bar spans from the frame to the sidebar and is split by the columns", () => {
     const { values, bar } = computeLayout(desktop, { columns: [0.75, 0.25] });
-    // rail 100 + 420 + gap 12 + frame padding 12 = 544; sidebar 1572 - 12 = 1560
     assert.deepEqual(bar, { left: 544, width: 1016 });
     assert.equal(values["--azd-col-1"], "762px");
     assert.equal(values["--azd-col-2"], "254px");

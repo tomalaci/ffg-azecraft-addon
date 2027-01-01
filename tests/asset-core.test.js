@@ -22,7 +22,6 @@ test("extractAssetPaths finds plain, encoded and HTML paths", () => {
     assert.deepEqual(extractAssetPaths('<p><img src="worlds/x/Mass%20Effect/b.JPG" width="10"></p>'), ["worlds/x/Mass Effect/b.JPG"]);
     assert.deepEqual(extractAssetPaths("no assets here, just text."), []);
     assert.deepEqual(extractAssetPaths("/sounds/a.ogg?v=1"), ["sounds/a.ogg"]);
-    // Folder names with spaces, as a whole value or quoted in HTML.
     assert.deepEqual(extractAssetPaths("worlds/x/Mass Effect/Party/A b.png"), ["worlds/x/Mass Effect/Party/A b.png"]);
     assert.ok(extractAssetPaths(`<img src='worlds/x/Mass Effect/c.png'>`).includes("worlds/x/Mass Effect/c.png"));
 });
@@ -104,7 +103,7 @@ test("relink finds and writes Foundry's URL form of names with apostrophes, &, #
 });
 
 test("extractAssetPaths skips inline image data quickly and still finds paths beside it", () => {
-    const base64 = "UklGRtgUAwBXRUJQVlA4WAoA".repeat(12000); // ~290k characters without a space
+    const base64 = "UklGRtgUAwBXRUJQVlA4WAoA".repeat(12000);
     const html = `<p><img src="data:image/webp;base64,${base64}"></p><p><img src="worlds/x/map.webp"> ${base64}.png</p>`;
     const start = performance.now();
     assert.deepEqual(extractAssetPaths(html), ["worlds/x/map.webp"]);

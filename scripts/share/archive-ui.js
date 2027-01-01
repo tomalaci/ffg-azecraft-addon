@@ -1,18 +1,8 @@
-/**
- * The archive section of the Share Image and Share Text windows (templates/share/archive.hbs):
- * choose an archive to browse, open or re-share kept items, delete them (author or GM), and for
- * GMs start a new archive or make one current.
- */
-
 import { archives, currentArchive, deleteShare, newArchive, setCurrentArchive, sharesIn } from "./share-archive.js";
 
 const MODULE_ID = "ffg-azecraft-addon";
 export const ARCHIVE_PARTIAL = `modules/${MODULE_ID}/templates/share/archive.hbs`;
 
-/**
- * Context for the partial. `browseId`: the archive this window shows (default: the current one);
- * `shareTo`: who "Share again" sends to (the window's Show-to choice), for its tooltip.
- */
 export function archiveContext(browseId, kind, shareTo = "everyone online") {
     const current = currentArchive();
     const list = archives();
@@ -28,7 +18,6 @@ export function archiveContext(browseId, kind, shareTo = "everyone online") {
     };
 }
 
-/** Find a kept share by page uuid. */
 export function archivedItem(uuid) {
     const page = fromUuidSync(uuid);
     return page ? sharesIn(page.parent).find(item => item.uuid === uuid) ?? null : null;

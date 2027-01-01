@@ -1,29 +1,12 @@
-/**
- * Market: the dialog to buy or sell something for a character. Buying and selling give it their own
- * fields and what the form adds up to; it asks, sends the request to the GM's client and reports back.
- */
-
 import { request } from "./gm-relay.js";
 import { creditsFor, escape, money, tradersOf } from "./market-accounts.js";
 
-/** Fill a select again only when what it depends on (`key`) changed, so the user's choice stays. */
 export function fillSelect(select, key, options) {
     if (select.dataset.filledFor === key) return;
     select.dataset.filledFor = key;
     select.innerHTML = options();
 }
 
-/**
- * @param {object} trade
- * @param {"buy"|"sell"} trade.action     Names the button; `done` is its past tense, for the error.
- * @param {string} trade.type             The relay request that carries it out; it returns { text, … }.
- * @param {object} [trade.payload]        Sent along with the form's values.
- * @param {string} [trade.intro]          HTML above the character list.
- * @param {string} trade.fields           HTML below it.
- * @param {(form: HTMLFormElement, actor: Actor) => { text: string, blocked: boolean }} trade.refresh
- *   Updates the fields for what the form says now; returns the summary, and whether it can't go through.
- * @returns {Promise<object|null>} The request's result; null when cancelled or failed (the user is told).
- */
 export async function tradeDialog({ action, done, type, payload = {}, title, icon, width, intro = "", fields, refresh }) {
     const actors = tradersOf(game.user);
     if (!actors.length) {

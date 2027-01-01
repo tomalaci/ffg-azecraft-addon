@@ -1,21 +1,10 @@
-/**
- * Precise drawing: finer freehand drawing, an eyedropper (K) and "convert drawings to an image", a port
- * of Precise Drawing Tools 1.6.1 (MIT, see LICENSE in this folder). See docs/precise-drawing.md.
- *
- * Foundry's freehand tool keeps a point at most every 75 ms (`Drawing.FREEHAND_SAMPLE_RATE`), handles
- * pointer moves at most once a frame (`MouseInteractionManager#dragTime`) and starts a drag only after
- * 10 screen pixels (`options.dragResistance`). While a freehand stroke is drawn, this lowers the drag
- * resistance and picks the sampling interval from the pointer's speed; when the stroke ends (or the
- * canvas is torn down) Foundry's values are put back, so nothing else changes.
- *
- * It does not run while the Precise Drawing Tools module is active: both change the same values.
- */
+/* Ported from Precise Drawing Tools 1.6.1 (MIT, see LICENSE). */
 
 import { addConvertButton } from "./convert-drawings.js";
 import { registerEyedropper } from "./eyedropper.js";
 import { MODULE_ID, SETTINGS, StrokeSampler } from "./drawing-core.js";
 
-/** Drag resistance while drawing: tiny but not 0, which Foundry treats as "use the default". */
+/** Not 0, which Foundry treats as "use the default". */
 const DRAWING_DRAG_RESISTANCE = 0.1;
 
 const setting = key => game.settings.get(MODULE_ID, SETTINGS[key]);
@@ -23,7 +12,6 @@ const DrawingClass = () => foundry.canvas.placeables.Drawing;
 const isFreehand = () => ui.controls?.control?.name === "drawings" && game.activeTool === "freehand";
 const otherModuleActive = () => Boolean(game.modules.get("precise-drawing-tools")?.active);
 
-/** The current freehand stroke, and Foundry's values while they are changed (null when not). */
 const stroke = {
     active: false,
     sampler: new StrokeSampler(),
@@ -38,7 +26,6 @@ function setSampleRate(ms) {
     Drawing.FREEHAND_SAMPLE_RATE = ms;
 }
 
-/** Put Foundry's values back. Safe to call at any time. */
 function endStroke() {
     if (stroke.sampleRate !== null) {
         DrawingClass().FREEHAND_SAMPLE_RATE = stroke.sampleRate;
@@ -71,7 +58,7 @@ function onPointerMove(event) {
     if (manager.state !== manager.states.DRAG || manager._dragRight || !isFreehand()) return;
     const interval = stroke.sampler.add(event.global.x, event.global.y, performance.now(), setting("samplingDistance"));
     setSampleRate(interval);
-    // Let the next pointer move through at once instead of waiting for the next frame.
+    // Foundry drops drag moves that come within a frame of dragTime.
     manager.dragTime = 0;
 }
 
@@ -86,11 +73,7 @@ const STAGE_LISTENERS = {
     pointerupoutside: onPointerUp
 };
 
-/**
- * Pointer events, not the original's mouse events, so pens and touch work too. Foundry removes all
- * stage listeners when it draws a scene; these are added once per canvas and removed on tear-down
- * (the original added them and a scene-controls hook again on every canvasReady).
- */
+/** Foundry removes all stage listeners when it draws a scene, so these are added on every canvasReady. */
 function attachStage() {
     for (const [type, listener] of Object.entries(STAGE_LISTENERS)) {
         canvas.stage.off(type, listener);
@@ -173,7 +156,6 @@ export function initPreciseDrawing() {
     registerEyedropper();
     Hooks.on("canvasReady", attachStage);
     Hooks.on("canvasTearDown", detachStage);
-    // Switching tools in the middle of a stroke puts Foundry's values back.
     Hooks.on("renderSceneControls", () => {
         if (stroke.active && !isFreehand()) endStroke();
     });

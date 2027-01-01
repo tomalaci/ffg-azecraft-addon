@@ -1,14 +1,8 @@
-/**
- * Performance monitor statistics (pure, unit-tested). The browser side is perf-collector.js.
- */
-
 import { withoutQuery } from "../paths.js";
 
-/** Frames longer than this (ms) count as slow (under 30 fps); longer than FREEZE_MS as a freeze. */
 export const SLOW_FRAME_MS = 34;
 export const FREEZE_MS = 100;
 
-/** Count / total / max of a timed operation, keyed by name. */
 export class TimingTable {
     #rows = new Map();
 
@@ -24,7 +18,6 @@ export class TimingTable {
         this.#rows.clear();
     }
 
-    /** Rows sorted by total time, with the average, rounded to 0.1 ms. */
     top(limit = 15) {
         return [...this.#rows.values()]
             .sort((a, b) => b.total - a.total)
@@ -39,7 +32,6 @@ export class TimingTable {
     }
 }
 
-/** Frame durations: fps, slow frames and freezes, with a small ring of recent frames. */
 export class FrameStats {
     frames = 0;
     slow = 0;
@@ -63,7 +55,6 @@ export class FrameStats {
         this.#recent = [];
     }
 
-    /** Average fps over everything recorded, and over the last ~2 seconds. */
     summary() {
         const recentMs = this.#recent.reduce((sum, ms) => sum + ms, 0);
         return {
@@ -78,10 +69,6 @@ export class FrameStats {
     }
 }
 
-/**
- * Which code a script URL belongs to: "module:<id>", "system:<id>", "foundry" (core), or the host
- * for other URLs. Used to attribute slow frames.
- */
 export function scriptOwner(url) {
     const text = String(url ?? "");
     const module = text.match(/\/modules\/([^/]+)\//);
@@ -92,7 +79,6 @@ export function scriptOwner(url) {
     if (!text) return "unknown";
     try {
         const url = new URL(text);
-        // The page itself (/game): inline and event-handler code, including Foundry's own.
         if (/^\/(game|join)?$/.test(url.pathname)) return "page (inline)";
         return url.host || text;
     } catch {
@@ -100,7 +86,6 @@ export function scriptOwner(url) {
     }
 }
 
-/** Keep the N largest entries by a key, for "heaviest resources" lists. */
 export function largest(entries, key, limit = 10) {
     return [...entries].sort((a, b) => (b[key] ?? 0) - (a[key] ?? 0)).slice(0, limit);
 }
@@ -110,7 +95,6 @@ export function round(value, digits = 1) {
     return Math.round(value * factor) / factor;
 }
 
-/** Human-readable size. */
 export function formatBytes(bytes) {
     if (!bytes) return "0 B";
     if (bytes < 1024) return `${bytes} B`;
@@ -118,10 +102,6 @@ export function formatBytes(bytes) {
     return `${round(bytes / 1048576)} MB`;
 }
 
-/**
- * SVG path ("M x y L ...") for a line chart of `values` in a width × height box, scaled to
- * `max` (default: the largest value, at least 1). Null values break the line.
- */
 export function chartPath(values, width, height, max = null) {
     const top = max ?? Math.max(1, ...values.filter(v => Number.isFinite(v)));
     const step = values.length > 1 ? width / (values.length - 1) : 0;
@@ -140,7 +120,6 @@ export function chartPath(values, width, height, max = null) {
     return path.trim();
 }
 
-/** What kind of asset a URL is, by extension. */
 export function assetKind(url) {
     const path = withoutQuery(url).toLowerCase();
     if (/\.(png|jpe?g|webp|gif|avif|svg|bmp)$/.test(path)) return "image";

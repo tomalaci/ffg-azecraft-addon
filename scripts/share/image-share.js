@@ -1,12 +1,3 @@
-/**
- * Quick image sharing (toolbar tab, everyone): drop, paste or link an image and show it to everyone
- * online or to chosen people, like Foundry's "Show to players" but without uploading anything. The
- * image is shrunk to a WebP in the browser (see share-core.js) and sent over the module socket inside
- * the message; recipients see it in Foundry's image viewer. Unless "Keep" is unticked, the image is
- * also kept in the current share archive (share-archive.js), browsable from the window; a strip of
- * this page's images ("Recent (until you reload)") reopens recent ones until a reload.
- */
-
 import { MAX_BYTES, QUALITY, dataUrlBytes, imageLink, isFor, recipients, scaled, shareTitle, shareToLabel, sideSteps } from "./share-core.js";
 import { keepShare } from "./share-archive.js";
 import { ARCHIVE_PARTIAL, archiveContext, archivedItem, bindArchiveBrowse, onDeleteArchived, onNewArchive, onSetCurrentArchive } from "./archive-ui.js";
@@ -18,7 +9,6 @@ const RECENT_MAX = 12;
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
-/** Images shared or received since this page loaded (sent and received), newest first. */
 const recent = [];
 
 function remember(entry) {
@@ -42,7 +32,6 @@ function readAsDataUrl(blob) {
     });
 }
 
-/** Shrink an image file to a WebP data URL that fits the message size limit. */
 async function encode(blob) {
     const bitmap = await createImageBitmap(blob);
     try {
@@ -84,7 +73,6 @@ export class ShareImageApp extends HandlebarsApplicationMixin(ApplicationV2) {
         body: { template: TEMPLATE }
     };
 
-    /** {src, label} of the image ready to share (an encoded file or a link). */
     pending = null;
     link = "";
     caption = "";
@@ -92,7 +80,6 @@ export class ShareImageApp extends HandlebarsApplicationMixin(ApplicationV2) {
     chosen = new Set();
     busy = "";
     keep = true;
-    /** The archive shown in the window (null: the current one). */
     browseId = null;
     #onPaste = event => this.#paste(event);
 
@@ -167,7 +154,6 @@ export class ShareImageApp extends HandlebarsApplicationMixin(ApplicationV2) {
         }
     }
 
-    /** Ctrl+V while the window is open: an image from the clipboard, or a link. */
     #paste(event) {
         if (event.target?.closest?.("input, textarea, [contenteditable]") && !event.clipboardData?.files?.length) return;
         const image = [...(event.clipboardData?.files ?? [])].find(f => f.type.startsWith("image/"));
@@ -209,7 +195,6 @@ export class ShareImageApp extends HandlebarsApplicationMixin(ApplicationV2) {
         this.render();
     }
 
-    /** Send an image to the Show-to choice and keep it (unless unticked). False if nobody is chosen. */
     #send(src, caption) {
         const to = recipients(this.everyone, [...this.chosen], game.user.id);
         if (Array.isArray(to) && !to.length) {
@@ -256,7 +241,6 @@ export class ShareImageApp extends HandlebarsApplicationMixin(ApplicationV2) {
         if (entry) show(entry);
     }
 
-    /** Open the window, or close it if it is open (toolbar button). */
     static toggle() {
         const existing = foundry.applications.instances.get(this.DEFAULT_OPTIONS.id);
         if (existing) return existing.close();
@@ -267,7 +251,7 @@ export class ShareImageApp extends HandlebarsApplicationMixin(ApplicationV2) {
 export function initImageShare() {
     Hooks.once("setup", () => foundry.applications.handlebars.loadTemplates([ARCHIVE_PARTIAL]));
     Hooks.once("ready", () => {
-        // The sender is who Foundry says sent the message (its title is rebuilt with their real name).
+        // Only senderId is trustworthy (Foundry sets it); the message's own `from` and `title` can be forged.
         game.socket.on(SOCKET, (message, senderId) => {
             const sender = game.users.get(senderId);
             if (message?.type !== "shareImage" || !sender || !isFor({ ...message, from: senderId }, game.user.id) || typeof message.src !== "string") return;
@@ -277,6 +261,5 @@ export function initImageShare() {
             show(entry);
         });
     });
-    // A player joining or leaving changes who can be picked.
     Hooks.on("userConnected", () => foundry.applications.instances.get(ShareImageApp.DEFAULT_OPTIONS.id)?.render());
 }

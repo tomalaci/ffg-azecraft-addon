@@ -42,7 +42,6 @@ test("a remembered ledger counts only while the squad's revision for that tab ma
     assert.equal(rememberedLedger(choices, alpha, "objective"), "JournalEntry.side");
     assert.equal(rememberedLedger(choices, alpha, "intel"), null);
 
-    // Changing the default (or activating the squad) bumps the revision: back to the default.
     const bumped = bumpRevisions(alpha, ["objective"]);
     assert.equal(rememberedLedger(choices, bumped, "objective"), null);
     assert.deepEqual(bumpRevisions(alpha).revisions, { objective: 1, intel: 1 });

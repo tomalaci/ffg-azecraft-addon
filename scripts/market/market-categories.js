@@ -1,9 +1,3 @@
-/**
- * Market sub-categories (pure, unit-tested): what kind of weapon, armour or attachment an entry is.
- * A GM's choice (the item flag `marketCategory`) wins; otherwise it is worked out from the item's
- * name, folder and stats.
- */
-
 export const MARKET_CATEGORIES = Object.freeze({
     weapon: [
         { key: "pistol", label: "Pistol", plural: "Pistols" },
@@ -33,7 +27,6 @@ export const MARKET_CATEGORIES = Object.freeze({
     ]
 });
 
-/** Names that say what a weapon is; the first match counts (a submachine gun is not a machine gun). */
 const WEAPON_NAMES = [
     ["explosive", /\b(grenade|charge|mine|explosives?)\b(?! launcher)/],
     ["smg", /\b(submachine|smg|machine pistol)\b/],
@@ -64,12 +57,10 @@ function armourCategory(name, system) {
     if (weight) return weight;
     const soak = Number(system.soak?.value) || 0;
     const defence = Number(system.defence?.value) || 0;
-    // Without defence it has no kinetic barriers: clothes, or a plain environment suit.
     if (!defence) return "clothing";
     return soak + defence >= 4 ? "heavy" : soak + defence === 3 ? "medium" : "light";
 }
 
-/** What an attachment fits; many say "all", and then its folder tells. */
 function attachmentCategory(folder, system) {
     if (["weapon", "armour"].includes(system.type)) return system.type;
     if (/omni-?tool/.test(folder)) return "omni";
@@ -77,7 +68,6 @@ function attachmentCategory(folder, system) {
     return /weapon/.test(folder) ? "weapon" : "other";
 }
 
-/** The category key of an entry, or "" for a type without categories. `chosen` is the GM's own choice, if any. */
 export function categoryOf({ type, name, folder = "", system = {}, chosen = "" }) {
     const categories = MARKET_CATEGORIES[type];
     if (!categories) return "";
@@ -93,7 +83,6 @@ export function categoryInfo(type, key) {
     return MARKET_CATEGORIES[type]?.find(category => category.key === key) ?? null;
 }
 
-/** Position within its type, for sorting. */
 export function categoryOrder(type, key) {
     return MARKET_CATEGORIES[type]?.findIndex(category => category.key === key) ?? -1;
 }

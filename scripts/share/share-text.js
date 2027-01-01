@@ -1,10 +1,3 @@
-/**
- * Share Text (toolbar tab, everyone): write formatted text, or drop a journal page on the window, and
- * show it to everyone online or to chosen people. Recipients get a read-only window with the text.
- * Like Share Image it travels over the module socket; unless "Keep" is unticked it is also kept in
- * the current share archive (share-archive.js), browsable from the window.
- */
-
 import { isFor, recipients, shareTitle, shareToLabel } from "./share-core.js";
 import { keepShare } from "./share-archive.js";
 import { hasSecrets, stripSecrets } from "./secrets.js";
@@ -16,7 +9,6 @@ const TEMPLATE = `modules/${MODULE_ID}/templates/share/share-text.hbs`;
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
-/** A read-only window with shared text. */
 class SharedTextViewer extends ApplicationV2 {
     static DEFAULT_OPTIONS = {
         classes: ["azecraft-shared-text"],
@@ -32,7 +24,7 @@ class SharedTextViewer extends ApplicationV2 {
     async _renderHTML() {
         const div = document.createElement("div");
         div.className = "azst-view journal-page-content";
-        // Text from another user: drop scripts and event handlers before showing it.
+        // Another user's HTML: cleanHTML drops scripts and event handlers.
         const clean = foundry.utils.cleanHTML(String(this.html ?? ""));
         div.innerHTML = await foundry.applications.ux.TextEditor.implementation.enrichHTML(clean, { secrets: false });
         return div;
@@ -66,14 +58,12 @@ export class ShareTextApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
     static PARTS = { body: { template: TEMPLATE, scrollable: [".azst-scroll"] } };
 
-    /** The title of the text being shared (not `title`: that is the window's). */
     heading = "";
     html = "";
     everyone = true;
     chosen = new Set();
     keep = true;
     browseId = null;
-    /** Set when the text was replaced from code (dropped page, archive): do not read the old editor. */
     #replaced = false;
 
     async _prepareContext() {
@@ -88,14 +78,12 @@ export class ShareTextApp extends HandlebarsApplicationMixin(ApplicationV2) {
         };
     }
 
-    /** Keep what is typed in the editor across re-renders. */
     _preRender(context, options) {
         if (this.#replaced) this.#replaced = false;
         else this.#readEditor();
         return super._preRender(context, options);
     }
 
-    /** Replace the title and text from code (a dropped page, an archived share). */
     #replace(title, html) {
         this.heading = title;
         this.html = html;
@@ -134,7 +122,6 @@ export class ShareTextApp extends HandlebarsApplicationMixin(ApplicationV2) {
                 this.render();
             });
         }
-        // Drop a journal page (or a journal entry: its first text page) to share its text.
         const drop = root.querySelector("[data-azst-drop]");
         drop.addEventListener("dragover", event => {
             event.preventDefault();
@@ -157,7 +144,7 @@ export class ShareTextApp extends HandlebarsApplicationMixin(ApplicationV2) {
             return;
         }
         const html = page.text?.content ?? "";
-        // Unrevealed GM secrets of the page are never shared (nor kept in the archive players can read).
+        // Unrevealed GM secrets must never reach players.
         if (hasSecrets(html)) ui.notifications.info("The page's secret sections were left out; reveal them in the journal first to share them.");
         this.#replace(page.name, stripSecrets(html));
     }
@@ -169,7 +156,6 @@ export class ShareTextApp extends HandlebarsApplicationMixin(ApplicationV2) {
         this.#send(this.heading.trim(), html);
     }
 
-    /** Send text to the Show-to choice and keep it (unless unticked). */
     #send(name, rawHtml) {
         const html = stripSecrets(rawHtml);
         const to = recipients(this.everyone, [...this.chosen], game.user.id);
@@ -205,7 +191,7 @@ export class ShareTextApp extends HandlebarsApplicationMixin(ApplicationV2) {
 export function initShareText() {
     Hooks.once("setup", () => foundry.applications.handlebars.loadTemplates([TEMPLATE, ARCHIVE_PARTIAL]));
     Hooks.once("ready", () => {
-        // The sender is who Foundry says sent the message (its title is rebuilt with their real name).
+        // Only senderId is trustworthy (Foundry sets it); the message's own `from` and `title` can be forged.
         game.socket.on(SOCKET, (message, senderId) => {
             const sender = game.users.get(senderId);
             if (message?.type !== "shareText" || !sender || !isFor({ ...message, from: senderId }, game.user.id) || typeof message.html !== "string") return;

@@ -1,14 +1,3 @@
-/**
- * The Azecraft toolbar: a row of tab buttons just right of Foundry's scene list (top left).
- *
- * - Dashboard: shows or hides the mission dashboard on this computer, with an on/off indicator.
- * - Players: Foundry's player list, hidden otherwise, drops down under the button.
- * - Other features add their own buttons with registerToolbarButton() (UI Performance, Admin Panel).
- *
- * The toolbar sits right of where the dashboard's squad column ends (also with the dashboard hidden
- * or not on a Scene), so it never moves when the dashboard is turned on or off.
- */
-
 const MODULE_ID = "ffg-azecraft-addon";
 const GAP = 12;
 
@@ -17,19 +6,6 @@ const EDGE_KEY = "azecraft.toolbarEdge";
 const buttons = [];
 let element = null;
 
-/**
- * Add a button to the toolbar.
- * @param {object} button
- * @param {string} button.id
- * @param {string} button.label
- * @param {string} button.icon           Font Awesome classes, e.g. "fa-solid fa-gauge-high"
- * @param {string} [button.tooltip]
- * @param {boolean} [button.gmOnly]
- * @param {number} [button.order]        Lower comes first (Dashboard 10, Players 20)
- * @param {() => void} button.onClick
- * @param {() => boolean} [button.isActive]  Shown pressed while true
- * @param {() => string|null} [button.state] Small status text/indicator, e.g. "on"/"off"
- */
 export function registerToolbarButton(button) {
     buttons.push(button);
     buttons.sort((a, b) => (a.order ?? 50) - (b.order ?? 50));
@@ -43,10 +19,6 @@ function visibleRect(selector) {
     return rect.width || rect.height ? rect : null;
 }
 
-/**
- * Where the dashboard's squad column ends (its layout is kept while the dashboard is hidden). Without
- * a dashboard on the Scene, the last known edge on this computer.
- */
 function columnEdge() {
     const dashboard = document.getElementById("azecraft-mission-dashboard");
     const left = parseFloat(dashboard?.style.getPropertyValue("--azd-left"));
@@ -56,7 +28,7 @@ function columnEdge() {
         try {
             localStorage.setItem(EDGE_KEY, String(edge));
         } catch {
-            // Storage unavailable: fine, only a fallback.
+            // localStorage throws when the browser blocks site data.
         }
         return edge;
     }
@@ -67,7 +39,6 @@ function columnEdge() {
     }
 }
 
-/** Put the toolbar right of the scene list and the dashboard's squad column. */
 function position() {
     if (!element) return;
     const controls = visibleRect("#scene-controls");
@@ -77,14 +48,12 @@ function position() {
     const top = Math.round(controls?.top ?? edges[0]?.top ?? GAP);
     element.style.left = `${left}px`;
     element.style.top = `${top}px`;
-    // Icons only when the labelled tabs would run under the sidebar (narrow screens).
     element.classList.remove("aztb--compact");
     const sidebar = visibleRect("#sidebar");
     if (sidebar && element.getBoundingClientRect().right > sidebar.left - GAP) element.classList.add("aztb--compact");
     placePlayers();
 }
 
-/** The player list drops down under the Players button while open. */
 function placePlayers() {
     const button = element?.querySelector('[data-aztb="players"]')?.getBoundingClientRect();
     if (!button) return;
@@ -92,7 +61,6 @@ function placePlayers() {
     document.body.style.setProperty("--aztb-players-top", `${Math.round(button.bottom + 6)}px`);
 }
 
-/** Re-draw the buttons (after a state change such as showing the dashboard). */
 export function refreshToolbar() {
     if (!element) return;
     const isGM = game.user?.isGM;
@@ -115,7 +83,6 @@ function mount() {
     element = document.createElement("nav");
     element.id = "azecraft-toolbar";
     element.setAttribute("aria-label", "Azecraft");
-    // In <body>, above Foundry's interface layers (its drop-down must cover them).
     document.body.append(element);
     element.addEventListener("click", event => {
         const id = event.target.closest("[data-aztb]")?.dataset.aztb;
@@ -130,14 +97,9 @@ function mount() {
         if (node) observer.observe(node);
     }
     window.addEventListener("resize", position);
-    // The dashboard's layout (shown, hidden, column width) moves the toolbar.
     document.addEventListener("azecraft:layout", () => requestAnimationFrame(position));
     for (const hook of ["collapseSceneNavigation", "renderSceneNavigation", "renderSceneControls"]) Hooks.on(hook, () => requestAnimationFrame(position));
 }
-
-/* -------------------------------------------- */
-/*  Built-in buttons                            */
-/* -------------------------------------------- */
 
 function dashboardShown() {
     return !game.settings.get(MODULE_ID, "dashboardHidden");
@@ -148,7 +110,6 @@ function dashboardOnScene() {
 }
 
 export function initToolbar() {
-    // The player list is hidden; the Players button drops it down.
     Hooks.once("ready", () => {
         document.body.classList.add("aztb-players-managed");
         mount();
@@ -186,9 +147,7 @@ export function initToolbar() {
         }
     });
 
-    // Keep the online count and the dashboard state current.
     Hooks.on("userConnected", refreshToolbar);
-    // Windows opened from the toolbar (UI Performance, Admin Panel) un-press their button on close.
     for (const hook of ["azecraftDashboardChanged", "renderMissionDashboardApp", "closeApplicationV2"]) Hooks.on(hook, () => refreshToolbar());
     for (const hook of ["azecraftDashboardChanged", "renderMissionDashboardApp"]) Hooks.on(hook, () => requestAnimationFrame(position));
     Hooks.on("canvasReady", () => setTimeout(refreshToolbar, 500));

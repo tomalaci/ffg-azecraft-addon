@@ -1,14 +1,3 @@
-/**
- * Weapon properties from descriptions (pure rules, unit-tested).
- *
- * The GMs copied each NPC weapon's qualities from the books into the weapon's description, in the
- * books' stat-block form ("Blast 5, Inferior, Knockdown, Stun Damage."), but the weapons themselves
- * have no properties, so rolls show none. These rules read such a quality list and work out which
- * property items (Items › Item Properties, e.g. "Blast (active)") to add and which ranks to fix.
- * Only a sentence that is entirely a quality list counts: flavour text is never keyword-matched.
- */
-
-/** Matching key of a property name: "Auto-Fire (active)", "auto-fire", "Autofire" → "autofire". */
 export function propertyKey(name) {
     return String(name ?? "")
         .replace(/\(.*?\)/g, "")
@@ -16,7 +5,6 @@ export function propertyKey(name) {
         .replace(/[^a-z]/g, "");
 }
 
-/** Plain text of an HTML description. */
 export function plainText(html) {
     return String(html ?? "")
         .replace(/<br\s*\/?>|<\/p>|<\/li>|<\/div>/gi, "\n")
@@ -26,13 +14,6 @@ export function plainText(html) {
         .replace(/[ \t]+/g, " ");
 }
 
-/**
- * The quality list in a description, if one of its sentences (or lines) is entirely made of known
- * qualities with optional ranks.
- * @param {string} html  the weapon's description
- * @param {Set<string>} known  property keys that exist (see propertyKey)
- * @returns {{key: string, label: string, rank: number}[]|null}  null when there is no quality list
- */
 export function parseQualityList(html, known) {
     const sentences = plainText(html).split(/\n|\.(?:\s|$)/).map(s => s.trim()).filter(Boolean);
     for (const sentence of sentences) {
@@ -62,12 +43,6 @@ function mergeDuplicates(qualities) {
     return [...byKey.values()];
 }
 
-/**
- * What to change on a weapon: properties to add, ranks to fix, and properties the weapon has but the
- * list does not (reported only; never removed).
- * @param {{key: string, rank: number}[]} current  the weapon's properties
- * @param {{key: string, rank: number, label?: string}[]} wanted
- */
 export function planWeapon(current, wanted) {
     const have = new Map(current.map(quality => [quality.key, quality]));
     const add = [];
@@ -82,7 +57,6 @@ export function planWeapon(current, wanted) {
     return { add, ranks, extra, changed: add.length > 0 || ranks.length > 0 };
 }
 
-/** "Blast 5" / "Knockdown" for a quality. */
 export function qualityLabel(name, rank) {
     const base = String(name ?? "").replace(/\s*\(.*?\)\s*/g, " ").trim();
     return Number(rank) > 1 ? `${base} ${rank}` : base;

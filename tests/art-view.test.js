@@ -12,7 +12,6 @@ import {
     zoomArtView
 } from "../scripts/mission-dashboard/art-view.js";
 
-// A 171×231 card art box (1920px layout) and a portrait image of 865×1080.
 const box = { width: 171, height: 231 };
 const portrait = { width: 865, height: 1080 };
 
@@ -27,7 +26,6 @@ test("the extra default zoom lets art pan on both axes", () => {
 
     const zoomed = artOverflow(box, portrait, 1.5);
     assert.ok(zoomed.x > 0 && zoomed.y > 0);
-    // cover scale = 231/1080; 1.5× → image 277.5 × 346.5 in a 171 × 231 box
     assert.equal(Math.round(zoomed.x), 107);
     assert.equal(Math.round(zoomed.y), 116);
 });
@@ -40,7 +38,6 @@ test("panning follows the pointer 1:1 and stops at the image edges", () => {
     assert.equal(down.y, 50);
     const beyond = panArtView(DEFAULT_ART_VIEW, 5000, 5000, overflow);
     assert.deepEqual([beyond.x, beyond.y], [0, 0]);
-    // No overflow on an axis: that axis does not move.
     assert.equal(panArtView(DEFAULT_ART_VIEW, 40, 0, { x: 0, y: 10 }).x, 50);
 });
 

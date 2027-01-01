@@ -1,15 +1,9 @@
-/**
- * Minimal stand-ins for Foundry documents, shaped after starwarsffg 2.0.3 actors in the local world
- * (names, ids and art are invented).
- */
-
 export const LEVELS = { NONE: 0, LIMITED: 1, OBSERVER: 2, OWNER: 3 };
 
 export function makeUser({ id = "user1", isGM = false } = {}) {
     return { id, isGM, name: isGM ? "GM" : "Player" };
 }
 
-/** A document whose permission for non-GM users is a fixed level. */
 function permissions(level) {
     return {
         testUserPermission(user, permission) {

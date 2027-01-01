@@ -12,7 +12,6 @@ const noFlags = { hidden: false, dead: false, dontMarkDead: false };
 test("health left from wounds taken and the threshold", () => {
     assert.equal(trackFraction({ value: 0, max: 10 }), 1);
     assert.equal(trackFraction({ value: 4, max: 10 }), 0.6);
-    // Genesys: down only once the wounds exceed the threshold.
     assert.ok(trackFraction({ value: 10, max: 10 }) > 0);
     assert.equal(trackFraction({ value: 11, max: 10 }), 0);
     assert.equal(trackFraction({ value: -2, max: 10 }), 1);
@@ -33,11 +32,10 @@ test("actor types: wounds for people, hull trauma for vehicles, nothing for home
 });
 
 test("minion groups: the group threshold is unit wounds x members", () => {
-    // 3 minions of 5 wounds (max 15, as ActorFFG derives it).
     const group = taken => actor("minion", wounds(taken, 15));
     assert.equal(bracket(actorHealth(group(0)).fraction).label, "Unharmed");
     assert.equal(bracket(actorHealth(group(10)).fraction).label, "Badly Injured");
-    // At 15 the last minion is still up (starwarsffg: quantity 1); at 16 the group is out.
+    // starwarsffg still counts one minion at 15 wounds, and none at 16.
     assert.equal(bracket(actorHealth(group(15)).fraction).label, "Near Death");
     assert.equal(bracket(actorHealth(group(16)).fraction).label, "Unconscious");
 });
@@ -60,7 +58,6 @@ test("vehicle brackets", () => {
     assert.equal(vehicle(5).label, "Battered");
     assert.equal(vehicle(7).label, "Smoking");
     assert.equal(vehicle(9).label, "Flaming");
-    // Vehicles are never "Dead", even when flagged.
     assert.equal(estimate({ actor: actor("vehicle", { hullTrauma: { value: 11, max: 10 } }), playerOwned: false, flags: { ...noFlags, dead: true } }).label, "Wrecked");
 });
 

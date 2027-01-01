@@ -1,45 +1,26 @@
-/**
- * Lightweight copies of large images (see thumbnail-core.js for the rules).
- *
- * - The active GM's client finds large actor images (portraits and dashboard full-body art), makes
- *   a WebP copy in the browser and uploads it to worlds/<world>/azecraft-thumbs/. The world setting
- *   `imageCopies` lists them, so every client knows about every copy.
- * - Every client then swaps an <img> that shows an original for its copy, wherever Foundry or the
- *   addon renders it (dashboard, Actors tab, sheets, chat...). The image viewer keeps the original,
- *   and nothing in the actors' data changes.
- */
-
 import { urlPath } from "../paths.js";
 import { MAX_SIDE, QUALITY, copyPath, copySize, isCandidatePath, lookup, normalizeSrc, originalOf, worthCopying } from "./thumbnail-core.js";
 
 const MODULE_ID = "ffg-azecraft-addon";
 const SETTINGS = { registry: "imageCopies", enabled: "useImageCopies" };
-/** Elements that must show the original image (image viewer, file picker). */
 const KEEP_ORIGINAL = ".image-popout, .file-picker, .filepicker, [data-azecraft-original]";
 
 let registry = {};
-/** The page origin, so absolute image URLs match their registry keys (read lazily: no window in tests). */
 const origin = () => `${globalThis.location?.origin ?? ""}/`;
 
 function enabled() {
     return globalThis.game?.settings?.get(MODULE_ID, SETTINGS.enabled) ?? false;
 }
 
-/** The lightweight copy to show for an image, or null. */
 export function imageCopyFor(src) {
     if (!enabled()) return null;
     const copy = lookup(registry, src, origin());
     return copy ? urlPath(copy) : null;
 }
 
-/** An image to display: its copy (as a URL) when one exists, otherwise the image itself. */
 export function displaySrc(src) {
     return imageCopyFor(src) ?? src;
 }
-
-/* -------------------------------------------- */
-/*  Showing copies                              */
-/* -------------------------------------------- */
 
 function swap(img) {
     if (img.dataset.azecraftSwapped === img.getAttribute("src") || img.closest(KEEP_ORIGINAL)) return;
@@ -48,7 +29,6 @@ function swap(img) {
     const original = img.getAttribute("src");
     img.dataset.azecraftOriginalSrc = original;
     img.dataset.azecraftSwapped = copy;
-    // A missing copy (e.g. deleted from disk) falls back to the original.
     img.addEventListener("error", () => {
         if (img.getAttribute("src") !== copy) return;
         img.dataset.azecraftSwapped = original;
@@ -63,10 +43,7 @@ function swapWithin(node) {
     else for (const img of node.getElementsByTagName("img")) swap(img);
 }
 
-/**
- * Sheets save the `src` of their `<img data-edit>` (the portrait) with every form submit, which would
- * write a swapped-in copy into the document. Form data always gets the original back.
- */
+/** Foundry's forms submit the `src` of every `<img data-edit>`, which would save a swapped-in copy to the document. */
 function keepOriginalsInForms() {
     const FormDataExtended = foundry.applications.ux.FormDataExtended;
     const set = FormDataExtended.prototype.set;
@@ -86,11 +63,6 @@ function watchDocument() {
     }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["src"] });
 }
 
-/* -------------------------------------------- */
-/*  Making copies (GM)                          */
-/* -------------------------------------------- */
-
-/** Actor images worth checking: portraits and dashboard full-body art. */
 export function candidateSources() {
     const sources = new Set();
     for (const actor of game.actors) {
@@ -109,7 +81,7 @@ async function ensureDirectory(directory) {
         try {
             await FilePicker.createDirectory("data", path, {});
         } catch {
-            // Already exists.
+            // Foundry rejects when the folder already exists.
         }
     }
 }
@@ -123,10 +95,6 @@ async function fileSize(src) {
     }
 }
 
-/**
- * Make and upload the copy of one image. Returns its registry entry, or null if not worth it.
- * @param {Set<string>} taken  copy paths other originals use (so no copy overwrites another)
- */
 async function makeCopy(src, taken) {
     const bytes = await fileSize(src);
     if (bytes && !worthCopying({ bytes })) return null;
@@ -149,14 +117,13 @@ async function makeCopy(src, taken) {
         const file = new File([blob], name, { type: "image/webp" });
         const result = await foundry.applications.apps.FilePicker.implementation.upload("data", directory, file, {}, { notify: false });
         if (!result?.path) return null;
-        // Upload results are URL-encoded ("Mass%20Effect"); the registry keeps plain paths.
+        // Foundry returns upload paths URL-encoded ("Mass%20Effect").
         return { thumb: normalizeSrc(result.path), width: bitmap.width, height: bitmap.height, bytes: bytes || blob.size, thumbBytes: blob.size };
     } finally {
         bitmap.close();
     }
 }
 
-/** Whether a copy is still good: the copy file exists and the original has not changed size since. */
 async function isCurrent(src, entry) {
     try {
         const [original, copy] = await Promise.all([src, entry.thumb].map(path => fetch(urlPath(path), { method: "HEAD" })));
@@ -169,15 +136,6 @@ async function isCurrent(src, entry) {
 let queue = Promise.resolve();
 const checked = new Set();
 
-/**
- * Make copies of the given images (or all actor images) that do not have one yet. Runs one image at
- * a time, so a GM client never decodes several huge images at once.
- * @param {{refresh?: boolean, force?: boolean}} options
- *        refresh: also remake copies that are missing on disk or whose original changed;
- *        force: remake every copy
- * @returns {Promise<{made: number, current: number, skipped: number, failed: number}>}
- *          current: copies already up to date; skipped: images too small to need one
- */
 export function makeCopies(sources = candidateSources(), { refresh = false, force = false } = {}) {
     const run = async () => {
         const counts = { made: 0, current: 0, skipped: 0, failed: 0 };
@@ -214,10 +172,6 @@ function isCopyMaker() {
     return game.user.isGM && game.user === game.users.activeGM && game.user.can("FILES_UPLOAD");
 }
 
-/* -------------------------------------------- */
-/*  Settings window                             */
-/* -------------------------------------------- */
-
 async function openSettings() {
     const entries = Object.entries(game.settings.get(MODULE_ID, SETTINGS.registry) ?? {});
     const mb = bytes => (bytes / 1048576).toFixed(1);
@@ -247,8 +201,6 @@ async function openSettings() {
     ui.notifications.info(`Lightweight images: ${counts.made} made, ${counts.current} already up to date, ${counts.skipped} not needed (small), ${counts.failed} failed.`);
 }
 
-/* -------------------------------------------- */
-
 export function initThumbnails() {
     game.settings.register(MODULE_ID, SETTINGS.registry, {
         scope: "world",
@@ -269,7 +221,7 @@ export function initThumbnails() {
         default: true,
         onChange: () => foundry.utils.debouncedReload()
     });
-    // Settings menus need an application class; this one just opens the dialog.
+    // Foundry's registerMenu only accepts an application class.
     class ImageCopiesMenu extends foundry.applications.api.ApplicationV2 {
         render() {
             openSettings();
@@ -295,7 +247,6 @@ export function initThumbnails() {
             watchDocument();
         }
         if (isCopyMaker()) {
-            // Give the world a moment to settle before decoding large images.
             setTimeout(() => makeCopies(), 5000);
         }
     });

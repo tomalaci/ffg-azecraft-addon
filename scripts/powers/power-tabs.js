@@ -1,18 +1,3 @@
-/**
- * Biotics and Tech tabs on the character sheet (templates/actors/ffg-character-sheet.html has the
- * empty tab containers). Each tab has:
- *  - one button per base power, rolling the skill at the power's base difficulty with only that
- *    power's modifiers in the dice dialog;
- *  - Tech only: the omni-tool panel (which tech powers are readied: each attack element, augment
- *    mode and construct is its own readied power, Sabotage one; slots used against the omni-tool's
- *    slots and readied powers against Tech ranks, warnings only; see omni-tool-core.js), and the
- *    loadout, i.e. which Tech Attack element and Tech Augment mode a roll uses;
- *  - presets: named power rolls with modifiers ticked in advance (edited in PowerPresetEditor).
- *
- * Stored on the Actor as flags: `powerPresets` (list), `techLoadout` ({power id: subtype id}) and
- * `techReadied` (list of readied unit ids, e.g. "tech-attack:overload", "tech-sabotage").
- */
-
 import { initSteppers } from "./stepper.js";
 import {
     DIFFICULTY_NAMES,
@@ -54,7 +39,6 @@ export function readReadied(actor) {
     return normalizeReadied(actor.getFlag(MODULE_ID, FLAGS.readied), techUnits());
 }
 
-/** The omni-tool panel: the tool, its installed software, the readied powers and the limits. */
 function omniToolContext(actor, readied, techRank) {
     const items = actor.items.filter(item => item.type === "weapon").map(item => ({ item, type: item.type, name: item.name, equipped: Boolean(item.system.equippable?.equipped) }));
     const picked = pickOmniTool(items)?.item ?? null;
@@ -78,7 +62,6 @@ function omniToolContext(actor, readied, techRank) {
     };
 }
 
-/** Dice for display: n Difficulty diamonds, plus counts for upgrades and Setback. */
 function diceView({ difficulty, setback = 0, upgrades = 0 }) {
     return {
         dice: Array.from({ length: difficulty }),
@@ -150,12 +133,10 @@ async function renderTab(app, root, discipline) {
     const tab = root.querySelector(`.tab[data-tab="${discipline}"]`);
     if (!tab) return;
     const html = await foundry.applications.handlebars.renderTemplate(TEMPLATE, context(app.actor, discipline));
-    // A newer render of the sheet may have replaced the element meanwhile.
     if (!tab.isConnected) return;
     tab.innerHTML = html;
 }
 
-/** Tech powers that are not readied on the omni-tool can still be rolled; the player is told. */
 function warnIfNotReadied(actor, power, subtypeId) {
     if (power?.discipline !== "tech" || !actor.getFlag(MODULE_ID, FLAGS.readied)) return;
     const readied = readReadied(actor);
@@ -218,13 +199,11 @@ export function initPowerTabs() {
     initSteppers();
     Hooks.once("setup", () => foundry.applications.handlebars.loadTemplates([TEMPLATE]));
 
-    // ActorSheet is an Application V1 sheet in starwarsffg 2.0: html is a jQuery object.
     Hooks.on("renderActorSheet", (app, html) => {
         if (!ACTOR_TYPES.has(app.actor?.type)) return;
         const root = app.element?.[0] ?? html?.[0];
         if (!root) return;
         for (const discipline of DISCIPLINES) renderTab(app, root, discipline);
-        // The sheet element persists across its re-renders; listen once.
         if (!root.dataset.azpwListening) {
             root.dataset.azpwListening = "true";
             root.addEventListener("click", event => onClick(app, event));

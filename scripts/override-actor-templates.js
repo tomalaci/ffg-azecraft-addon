@@ -1,15 +1,6 @@
-/**
- * This module replaces the system's original actor sheet templates with the addon's versions.
- * Original templates: (StarWarsFFG/templates/actors/ffg-*.html)
- * Replacements: ./templates/actors/ffg-*.html
- * 
- * Only replaces templates that are available locally, otherwise use the original ones.
- */
-
 const MODULE_ID = "ffg-azecraft-addon";
 const OVERRIDDEN_ACTOR_TYPES = new Set(["character", "minion", "rival", "nemesis"]);
 const TEMPLATE_OVERRIDES = {
-    // Character: the system template without the Specializations / Force Powers / Signature Abilities rows.
     character: `modules/${MODULE_ID}/templates/actors/ffg-character-sheet.html`,
     minion: `modules/${MODULE_ID}/templates/actors/ffg-minion-sheet.html`,
     rival: `modules/${MODULE_ID}/templates/actors/ffg-rival-sheet.html`,

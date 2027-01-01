@@ -1,8 +1,3 @@
-/**
- * Range bands configuration (GM, from the module settings): the bands (label, distance, colour),
- * the distance unit and the look of the rings. Saved as a world setting, so every client follows.
- */
-
 import { DEFAULT_CONFIG, MAX_BANDS, MODULE_ID, SETTINGS, configFromForm, normalizeConfig } from "./range-core.js";
 import { getConfig } from "./range-layer.js";
 
@@ -11,7 +6,6 @@ const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 export const CONFIG_TEMPLATE = `modules/${MODULE_ID}/templates/range-bands/range-config.hbs`;
 
 export class RangeBandsConfig extends HandlebarsApplicationMixin(ApplicationV2) {
-    /** Unsaved edits, kept while rows are added or removed. */
     #draft = null;
 
     static DEFAULT_OPTIONS = {

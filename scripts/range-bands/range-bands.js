@@ -1,13 +1,3 @@
-/**
- * Range bands: rings (and optional grid shading) around a token showing the Genesys range bands,
- * switched on per token from the Token HUD or with a key. Only the user who switched them on sees
- * them, and they are not stored. See docs/range-bands.md.
- *
- * A clean-room replacement for the Combat Distances module, with its own ids (layer
- * `canvas.azecraftRangeBands`, settings `rangeBands*`, keybinding `rangeBandsToggle`), so both can
- * be active while switching over.
- */
-
 import RangeBandsLayer, { LAYER } from "./range-layer.js";
 import { CONFIG_TEMPLATE, RangeBandsConfig } from "./range-config.js";
 import { DEFAULT_CONFIG, MODULE_ID, SETTINGS, SHADING } from "./range-core.js";
@@ -44,7 +34,6 @@ function registerSettings() {
     });
 }
 
-/** Show bands on all selected tokens, or hide them if every selected token shows them already. */
 function toggleSelected() {
     const tokens = canvas.ready ? canvas.tokens.controlled : [];
     if (!tokens.length || !layer()) return false;
@@ -57,7 +46,6 @@ function toggleSelected() {
 function registerKeybinding() {
     game.keybindings.register(MODULE_ID, "rangeBandsToggle", {
         name: "Range bands: show or hide for the selected tokens",
-        // Unbound while Combat Distances (also on G) is active; set it in Configure Controls.
         hint: combatDistancesActive() ? "No default key while the Combat Distances module is active (it uses G)." : "",
         editable: combatDistancesActive() ? [] : [{ key: "KeyG" }],
         onDown: toggleSelected

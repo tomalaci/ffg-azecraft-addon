@@ -50,7 +50,6 @@ test("players never page through entries they cannot read; GMs see all", () => {
     assert.equal(gm.count, 4);
     assert.equal(gm.uuid, "secret");
 
-    // A newest entry that is hidden from players leaves the previous readable one current for them.
     assert.equal(selectEntry(["old", "secret"], access, false).uuid, "old");
 });
 
@@ -59,7 +58,6 @@ test("a tab shows the viewer's choice, else the default ledger, else the most re
     assert.equal(chooseLedger(visible, null), "L.new");
     assert.equal(chooseLedger(visible, "L.mid"), "L.mid");
     assert.equal(chooseLedger(visible, "L.mid", "L.old"), "L.old");
-    // A choice or default the viewer cannot see (hidden or deleted) falls back.
     assert.equal(chooseLedger(visible, "L.hidden", "L.gone"), "L.new");
     assert.equal(chooseLedger([], "L.mid"), null);
 });

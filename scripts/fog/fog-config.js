@@ -1,9 +1,4 @@
-/**
- * Manual fog configuration: colours and opacity for GMs and players, an overlay image, blur and fade.
- * Opened from the module settings it edits the world defaults; from the fog controls it edits the
- * current scene, storing only what differs from the defaults. Ported from Simple Fog 1.4.4 (MIT, see
- * LICENSE).
- */
+/* Ported from Simple Fog 1.4.4 (MIT, see LICENSE). */
 
 import { hexToWeb, sceneOverrides } from "./fog-core.js";
 import { roundPercent } from "./fog-raster.js";
@@ -13,7 +8,6 @@ const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
 export const CONFIG_TEMPLATE = `modules/${MODULE_ID}/templates/fog/fog-config.hbs`;
 
-/** The world default fog configuration (also the form's fields). */
 export function registerFogConfig() {
     const { BooleanField, ColorField, FilePathField, NumberField, SchemaField } = foundry.data.fields;
     const percent = (initial, label, hint) => new NumberField({ required: true, nullable: false, initial, min: 0, max: 100, step: 5, integer: true, label, hint });
@@ -66,7 +60,6 @@ export function registerFogConfig() {
 }
 
 export class FogConfig extends HandlebarsApplicationMixin(ApplicationV2) {
-    /** @param {Scene|null} scene  The scene to configure, or none for the world defaults. */
     constructor(scene = null, options = {}) {
         super(options);
         this.scene = scene instanceof Scene ? scene : null;

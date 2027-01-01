@@ -1,17 +1,10 @@
-/**
- * Range bands layer (`canvas.azecraftRangeBands`): rings, labels and grid shading around the tokens
- * this client has switched on. It sits in the interface group just below the tokens layer
- * (zIndex 180 < 200), where each token's void mesh lets the token art show on top, and below
- * manual fog (190 and up). Being on the canvas, it pans and zooms with the map.
- */
+/* zIndex 180: just below Foundry's tokens layer (200), whose void meshes let the token art show on top. */
 
 import { MODULE_ID, SETTINGS, bandRadii, cellBand, colorNumber, normalizeConfig, sceneDistance } from "./range-core.js";
 
 export const LAYER = "azecraftRangeBands";
-/** Shading is skipped beyond this many grid cells per token (huge rings on big maps). */
 const MAX_CELLS = 40000;
 
-/** Token ids this client shows bands for. Kept in memory only, never stored. */
 const shown = new Set();
 
 export const getConfig = () => normalizeConfig(game.settings.get(MODULE_ID, SETTINGS.config));
@@ -21,9 +14,7 @@ export default class RangeBandsLayer extends foundry.canvas.layers.CanvasLayer {
         return foundry.utils.mergeObject(super.layerOptions, { name: LAYER, zIndex: 180 });
     }
 
-    /** Drawn bands by token id: {container, rings, shading, center, size}. */
     #items = new Map();
-    /** Tokens whose shading waits for them to stop moving. */
     #stale = new Set();
     #flush = foundry.utils.debounce(() => {
         for (const id of this.#stale) {
@@ -37,7 +28,6 @@ export default class RangeBandsLayer extends foundry.canvas.layers.CanvasLayer {
         return shown.has(token.id);
     }
 
-    /** Show or hide a token's bands (force: true shows, false hides). */
     toggle(token, force = !this.isShown(token)) {
         if (force) {
             shown.add(token.id);
@@ -64,7 +54,6 @@ export default class RangeBandsLayer extends foundry.canvas.layers.CanvasLayer {
     }
 
     async _draw() {
-        // A redraw of the same scene keeps its tokens' bands; tokens of another scene are dropped.
         this.redrawAll();
     }
 
@@ -74,7 +63,6 @@ export default class RangeBandsLayer extends foundry.canvas.layers.CanvasLayer {
         return super._tearDown(options);
     }
 
-    /** Called on every refresh of a shown token: move the rings, redraw shading once it stops. */
     follow(token) {
         const item = this.#items.get(token.id);
         if (!item || item.size !== `${token.w}x${token.h}`) return this.drawToken(token);
@@ -121,7 +109,6 @@ export default class RangeBandsLayer extends foundry.canvas.layers.CanvasLayer {
         this.#items.set(token.id, { container, rings, shading, center: { x: center.x, y: center.y }, size: `${token.w}x${token.h}` });
     }
 
-    /** Fill the grid cells of each band (square and hex grids; not gridless). */
     #shade(graphics, center, radii, colors, alpha) {
         const mode = game.settings.get(MODULE_ID, SETTINGS.shading);
         const grid = canvas.grid;

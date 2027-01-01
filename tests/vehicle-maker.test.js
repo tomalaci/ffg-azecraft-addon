@@ -79,7 +79,6 @@ test("weapons: at most 12, each cleaned, ranges from the given list", () => {
     assert.deepEqual(weapon.qualities, [{ id: "abc123", rank: 3 }, { id: "def456", rank: 1 }]);
     assert.equal(weapon.source, "Actor.abc.Item.def");
     assert.equal(normalizeVehicleDraft({ weapons: [{ source: "JournalEntry.x" }] }).weapons[0].source, "");
-    // The star wars range bands (no Engaged/Strategic, Close instead).
     const starwars = ["Close", "Short", "Medium", "Long", "Extreme"];
     assert.equal(normalizeVehicleDraft({ weapons: [{ range: "Close" }] }, { ranges: starwars }).weapons[0].range, "Close");
     assert.equal(normalizeVehicleDraft({ weapons: [{ range: "Strategic" }] }, { ranges: starwars }).weapons[0].range, "Short");
@@ -115,7 +114,6 @@ test("actor data: stats on the system's fields, weapons as ship weapons with qua
     assert.equal(stats.handling.value, -1);
     assert.deepEqual(stats.hullTrauma, { value: 0, min: 0, max: 18 });
     assert.deepEqual(stats.systemStrain, { value: 0, min: 0, max: 12 });
-    // Silhouette 3: fore and aft only.
     assert.deepEqual(stats.shields, { fore: 1, aft: 1, port: 0, starboard: 0 });
     assert.equal(stats.armour.value, 4);
     assert.equal(stats.sensorRange.value, "Medium");
@@ -138,7 +136,6 @@ test("actor data: stats on the system's fields, weapons as ship weapons with qua
     assert.deepEqual(weapon.system.range, { value: "Medium" });
     assert.deepEqual(weapon.system.special, { value: "Turret" });
     assert.deepEqual(weapon.system.itemmodifier, [{ _id: "q1", id: "new1", name: "Breach", type: "itemmodifier", system: { rank: 2, rank_current: 2, description: "x" } }]);
-    // The source property item is not changed.
     assert.equal(qualityItems.get("q1").system.rank, 1);
 
     const big = buildVehicleData(normalizeVehicleDraft({ ...draft, silhouette: 5 }), { img: "icons/svg/ship.svg", weaponImages: ["icons/svg/gun.svg"] });

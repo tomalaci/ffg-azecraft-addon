@@ -1,10 +1,4 @@
-/**
- * Manual fog tools (GM): brush, grid cells, room (wall-bounded), polygon, box and ellipse, drawn
- * onto the mask layer. Ported from Simple Fog 1.4.4 (MIT, see LICENSE) with these Simple Fog 1.5
- * improvements: a continuous brush line on fast drags, polygon edges and a line to the pointer while
- * drawing, a room tool that reveals as far as you drag (or the whole room with Expand), snapping
- * shapes to the grid, an eraser toggle, and the grid tool following grid size changes.
- */
+/* Ported from Simple Fog 1.4.4 (MIT, see LICENSE), with improvements from Simple Fog 1.5. */
 
 import { Layout } from "./hexagons.js";
 import { BrushControls } from "./brush-controls.js";
@@ -33,10 +27,8 @@ export default class FogLayer extends MaskLayer {
 
     brushSize = game.settings.get(MODULE_ID, SETTINGS.brushSize);
 
-    /** Opacity level of new strokes: 0 reveals, 20 (100%) hides. */
     brushLevel = levelFromPercent(game.settings.get(MODULE_ID, SETTINGS.brushOpacity));
 
-    /** Room tool: reveal the whole room on click instead of as far as you drag. */
     roomExpand = false;
 
     activeTool;
@@ -88,7 +80,6 @@ export default class FogLayer extends MaskLayer {
         this.brushControls.render({ force: true });
     }
 
-    /** Show or hide the scene's fog; tools only show while it is on. */
     async toggle() {
         this.#endInterrupted();
         await super.toggle();
@@ -96,7 +87,6 @@ export default class FogLayer extends MaskLayer {
         ui.controls.render({ reset: true });
     }
 
-    /** Eraser on: shapes reveal; off: they hide. */
     async setEraser(active) {
         await game.settings.set(MODULE_ID, SETTINGS.brushOpacity, active ? 0 : 100);
     }
@@ -105,14 +95,6 @@ export default class FogLayer extends MaskLayer {
         return this.brushLevel === 0;
     }
 
-    /* -------------------------------------------- */
-    /*  Scene changes                               */
-    /* -------------------------------------------- */
-
-    /**
-     * Another user's change: decode the fog tiles they stored, show or hide the fog, or redraw the
-     * layer after its look or precision changed.
-     */
     _updateScene(scene, changed, options, userId) {
         if (!scene.isView || !this.raster) return;
         const fog = changed.flags?.[MODULE_ID]?.fog;
@@ -130,15 +112,10 @@ export default class FogLayer extends MaskLayer {
         }
     }
 
-    /* -------------------------------------------- */
-    /*  Previews                                    */
-    /* -------------------------------------------- */
-
     highlightConfig(x, y) {
         return { x, y, color: this.#previewTint, alpha: PREVIEW_ALPHA };
     }
 
-    /** Green previews reveal, red ones hide. */
     setPreviewTint() {
         this.#previewTint = this.brushLevel < LEVELS ? 0x00ff00 : 0xff0000;
         for (const preview of [this.ellipsePreview, this.boxPreview, this.polygonPreview, this.pointerPreview]) {
@@ -159,7 +136,6 @@ export default class FogLayer extends MaskLayer {
         }
     }
 
-    /** Cancel any drawing in progress. */
     clearActiveTool() {
         canvas.interface.grid.clearHighlightLayer(HIGHLIGHT);
         this.boxPreview.visible = false;
@@ -171,7 +147,6 @@ export default class FogLayer extends MaskLayer {
         this.polygon = [];
         this.op = false;
         this.#brushPrev = null;
-        // A drawing cut short (tool change, layer change) is stored as it is.
         if (this.historyBuffer.length) this.commitHistory();
         if (this.activeTool === "room") {
             canvas.walls.objects.visible = false;
@@ -179,7 +154,6 @@ export default class FogLayer extends MaskLayer {
         }
     }
 
-    /** With Force Snap on (box, ellipse, polygon), a grid vertex or cell corner; else the point. */
     snapped(p) {
         if (!canvas.forceSnapVertices || canvas.grid.isGridless) return { x: p.x, y: p.y };
         const { type } = canvas.scene.grid;
@@ -194,17 +168,12 @@ export default class FogLayer extends MaskLayer {
         this.pointerPreview.y = y;
     }
 
-    /* -------------------------------------------- */
-    /*  Pointer events                              */
-    /* -------------------------------------------- */
-
     static #point() {
         const p = canvas.mousePosition;
         return { x: Math.round(p.x), y: Math.round(p.y) };
     }
 
     _onClickLeft(event) {
-        // Not while the last action is still being stored.
         if (this.historyBuffer.length > 0) return;
         const p = FogLayer.#point();
         if (!canvas.dimensions.sceneRect.contains(p.x, p.y)) return;
@@ -222,7 +191,6 @@ export default class FogLayer extends MaskLayer {
             case "room": this._pointerDownRoom(p, event); break;
             default: break;
         }
-        // A click without moving still draws.
         this._pointerMove(event);
     }
 
@@ -241,8 +209,7 @@ export default class FogLayer extends MaskLayer {
     }
 
     _pointerMove(event) {
-        // The button was let go outside the canvas (over the toolbar, another window): end the
-        // drawing there, instead of drawing on without a held button.
+        // The canvas gets no pointerup when the button is released outside it (over the toolbar, another window).
         if (this.op && event?.buttons === 0 && this.activeTool !== "polygon") this.#endInterrupted();
         const p = FogLayer.#point();
         switch (this.activeTool) {
@@ -276,7 +243,6 @@ export default class FogLayer extends MaskLayer {
         }
     }
 
-    /** Finish a drawing whose button release the canvas never saw: keep what was drawn, drop drag previews. */
     #endInterrupted() {
         if (!this.op) return;
         if (["box", "ellipse", "room"].includes(this.op)) {
@@ -289,10 +255,6 @@ export default class FogLayer extends MaskLayer {
         this.#brushPrev = null;
         this.commitHistory();
     }
-
-    /* -------------------------------------------- */
-    /*  Brush                                       */
-    /* -------------------------------------------- */
 
     _pointerDownBrush(p) {
         this.op = true;
@@ -315,7 +277,6 @@ export default class FogLayer extends MaskLayer {
         }
     }
 
-    /** Dabs along the line from the last position, so a fast drag leaves no gaps. */
     #brushLine(from, to) {
         const dx = to.x - from.x;
         const dy = to.y - from.y;
@@ -333,10 +294,6 @@ export default class FogLayer extends MaskLayer {
             });
         }
     }
-
-    /* -------------------------------------------- */
-    /*  Box and ellipse                             */
-    /* -------------------------------------------- */
 
     #startDrag(p, op, preview) {
         const { x, y } = this.snapped(p);
@@ -385,7 +342,6 @@ export default class FogLayer extends MaskLayer {
         this.ellipsePreview.visible = false;
     }
 
-    /** Drag size from the start point; Shift makes it a square or circle. Snaps with Force Snap. */
     _getDragBounds(p, event) {
         const end = this.snapped(p);
         let h = end.y - this.dragStart.y;
@@ -399,15 +355,10 @@ export default class FogLayer extends MaskLayer {
         return { w, h };
     }
 
-    /* -------------------------------------------- */
-    /*  Polygon                                     */
-    /* -------------------------------------------- */
-
     _pointerDownPolygon(p) {
         this.polygon ??= [];
         const { x, y } = this.snapped(p);
         if (this.polygon.length) {
-            // A click near the first point closes the shape.
             const first = this.polygon[0];
             if (Math.abs(first.x - x) < HANDLE_SIZE && Math.abs(first.y - y) < HANDLE_SIZE) {
                 this._pointerClosePolygon();
@@ -434,7 +385,6 @@ export default class FogLayer extends MaskLayer {
         this.polygon = [];
     }
 
-    /** The shape so far: a light fill, its edges and its corners (line widths independent of zoom). */
     #drawPolygonPreview(cursor = null) {
         const preview = this.polygonPreview;
         preview.clear();
@@ -477,10 +427,6 @@ export default class FogLayer extends MaskLayer {
         if (this.polygon?.length) this.#drawPolygonPreview(this.snapped(p));
     }
 
-    /* -------------------------------------------- */
-    /*  Room                                        */
-    /* -------------------------------------------- */
-
     _pointerDownRoom(p, event) {
         if (this.roomExpand) {
             this.#drawRoom(p, event);
@@ -518,10 +464,6 @@ export default class FogLayer extends MaskLayer {
         this.polygonPreview.endFill();
     }
 
-    /**
-     * The area seen from a point, bounded by walls (open doors let it through unless Shift is held).
-     * Dragging: from where the drag started, out to the pointer; Expand: the whole room at the pointer.
-     */
     _getRoomVertices(p, event) {
         const rect = canvas.dimensions.sceneRect;
         if (!rect.contains(p.x, p.y)) return [];
@@ -532,10 +474,6 @@ export default class FogLayer extends MaskLayer {
         const sweep = CWSPNoDoors.create(origin, { type: "sight", radius, shiftKey });
         return Array.from(sweep.points);
     }
-
-    /* -------------------------------------------- */
-    /*  Grid                                        */
-    /* -------------------------------------------- */
 
     _pointerDownGrid() {
         this.op = "grid";
@@ -569,7 +507,6 @@ export default class FogLayer extends MaskLayer {
         }
     }
 
-    /** Reset the drawn-cell list and (for hex grids) the hex layout for the scene's grid. */
     _initGrid() {
         const { size, type } = canvas.scene.grid;
         this.dupes = [];
@@ -587,10 +524,6 @@ export default class FogLayer extends MaskLayer {
         this.#gridSize = size;
     }
 
-    /* -------------------------------------------- */
-    /*  Drawing                                     */
-    /* -------------------------------------------- */
-
     async _draw() {
         await super._draw();
         const preview = (data) => this.brush({ x: 0, y: 0, fill: 0xffffff, alpha: PREVIEW_ALPHA, width: 100, height: 100, visible: false, zIndex: 10, ...data });
@@ -598,11 +531,9 @@ export default class FogLayer extends MaskLayer {
         this.ellipsePreview = preview({ shape: this.BRUSH_TYPES.ELLIPSE });
         this.polygonPreview = preview({ shape: this.BRUSH_TYPES.POLYGON, vertices: [] });
         this.polygonHandle = preview({ shape: this.BRUSH_TYPES.BOX, fill: HANDLE_FILL, width: HANDLE_SIZE * 2, height: HANDLE_SIZE * 2, zIndex: 15 });
-        // Where the next point goes (box, ellipse, polygon, room).
         this.pointerPreview = preview({ shape: this.BRUSH_TYPES.ELLIPSE, width: HANDLE_SIZE / 2, height: HANDLE_SIZE / 2, zIndex: 15 });
         for (const child of [this.boxPreview, this.ellipsePreview, this.polygonPreview, this.polygonHandle, this.pointerPreview]) this.addChild(child);
         canvas.interface.grid.addHighlightLayer(HIGHLIGHT);
         this.setPreviewTint();
     }
 }
-

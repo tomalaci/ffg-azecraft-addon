@@ -1,10 +1,3 @@
-/**
- * Desire Tracker (toolbar tab, GMs only): the active squad's characters with their Desire (the
- * Genesys motivation on the sheet), marked fulfilled for the current session, with a note. "New
- * session" files the session's marks in the history. All data is one world setting (desire-core.js),
- * so every GM sees and changes the same.
- */
-
 import { SceneSpaceApp } from "../ui/scene-space.js";
 import { displaySrc } from "../thumbnails/thumbnails.js";
 import { readDesire } from "../mission-dashboard/actor-adapter.js";
@@ -25,7 +18,6 @@ async function writeTracker(tracker) {
     await game.settings.set(MODULE_ID, SETTING, tracker);
 }
 
-/** The active squad's characters; without a squad, the characters players own. */
 function trackedActors() {
     const squad = readActiveSquad();
     const fromSquad = (squad?.party ?? []).map(slot => (slot.actorUuid ? fromUuidSync(slot.actorUuid) : null))
@@ -73,7 +65,6 @@ export class DesireTrackerApp extends SceneSpaceApp {
                 desire,
                 done: Boolean(mark),
                 note: mark?.note ?? "",
-                // The Desire changed on the sheet after it was marked: show what was fulfilled.
                 markedDesire: mark && mark.desire && mark.desire !== desire ? mark.desire : "",
                 count: counts[actor.id] ?? 0
             };
@@ -86,7 +77,6 @@ export class DesireTrackerApp extends SceneSpaceApp {
             started: dateOf(tracker.session.startedAt),
             rows,
             doneCount: rows.filter(row => row.done).length,
-            // Marked characters no longer in the squad stay visible, so their marks are not lost.
             others: Object.entries(tracker.session.marks).filter(([id]) => !actors.some(actor => actor.id === id))
                 .map(([id, mark]) => ({ id, name: names.get(id) ?? "Removed character", desire: mark.desire, note: mark.note })),
             limits: { note: NOTE_MAX, label: LABEL_MAX },
@@ -103,7 +93,6 @@ export class DesireTrackerApp extends SceneSpaceApp {
     async _onRender(context, options) {
         await super._onRender(context, options);
         const root = this.element;
-        // Notes and the session name are saved when the field is left (or Enter), not on each key.
         root.querySelectorAll("[data-azds-note]").forEach(input => input.addEventListener("change", () => {
             writeTracker(setNote(readTracker(), input.dataset.azdsNote, input.value));
         }));
@@ -150,12 +139,10 @@ export function initDesireTracker() {
         onChange: refresh
     });
     Hooks.once("setup", () => foundry.applications.handlebars.loadTemplates([TEMPLATE]));
-    // Desires are edited on the sheet and on the dashboard cards.
     Hooks.on("updateActor", (actor, change) => {
         if (foundry.utils.hasProperty(change, "system.motivation") || "name" in change || "img" in change) refresh();
     });
     Hooks.on("deleteActor", refresh);
-    // A different squad, or squad members, change the list.
     Hooks.on("updateSetting", setting => {
         if ([`${MODULE_ID}.squads`, `${MODULE_ID}.activeSquadId`].includes(setting.key)) refresh();
     });

@@ -1,18 +1,3 @@
-/**
- * The Market window (toolbar tab, everyone), with four views: Browse (market-browse.js), Item Maker
- * (this file), Vehicle Maker (vehicle-maker.js) and the price table (this file).
- *
- * Item Maker: make a weapon, armour, gear or an attachment, with stats, item
- * properties and an icon from the icon folders GMs allow. Its price is worked out from the price
- * table (GMs edit it in the Item Maker). New items go to the Item folder
- * "Item Maker › <creator's name>", owned by their creator and visible to everyone.
- *
- * Players may not create world Items or browse files (Foundry's default permissions), so their
- * requests go over the module socket to the active GM's client: it lists icon folders (only inside
- * the allowed folders) and creates the item from the form's plain values (item-maker-core.js builds
- * the data; nothing a client sends is used as Item data directly).
- */
-
 import { SceneSpaceApp } from "../ui/scene-space.js";
 import { initGMRelay, registerRelay, request } from "../market/gm-relay.js";
 import { completeItemData } from "../market/item-data.js";
@@ -47,7 +32,6 @@ const NAV_TEMPLATE = `modules/${MODULE_ID}/templates/market/nav.hbs`;
 const MARKET_TEMPLATE = `modules/${MODULE_ID}/templates/market/browse.hbs`;
 const VEHICLE_TEMPLATE = `modules/${MODULE_ID}/templates/market/vehicle-maker.hbs`;
 
-/** The Market's views, in tab order. */
 const VIEWS = [
     { key: "market", label: "Browse", icon: "fa-solid fa-store" },
     { key: "form", label: "Item Maker", icon: "fa-solid fa-hammer" },
@@ -56,16 +40,10 @@ const VIEWS = [
 ];
 const PATHS_SETTING = "itemMakerIconPaths";
 const PRICES_SETTING = "itemMakerPriceTable";
-/** The system's item helpers (served by Foundry; not resolvable at lint time). */
 const SYSTEM_ITEM_HELPERS = "/systems/starwarsffg/modules/helpers/item-helpers.js";
 const FOLDER_FLAG = "itemMakerFolder";
 const ITEM_FLAG = "itemMaker";
-/** Icons shown at once in a folder (the filter narrows the rest). */
 const ICON_LIMIT = 300;
-
-/* -------------------------------------------- */
-/*  Settings and lists                          */
-/* -------------------------------------------- */
 
 export function iconRoots() {
     const stored = game.settings.get(MODULE_ID, PATHS_SETTING);
@@ -73,7 +51,6 @@ export function iconRoots() {
     return [...new Set(list)];
 }
 
-/** What an attachment fits (the system's CONFIG.FFG.itemmodifier_types), as {value, label}. */
 function attachmentKinds() {
     const types = CONFIG.FFG?.itemmodifier_types ?? { all: { value: "all", label: "All" } };
     return Object.entries(types).map(([key, entry]) => ({ value: entry?.value ?? key, label: game.i18n.localize(entry?.label ?? key) }));
@@ -83,24 +60,18 @@ function normalize(raw) {
     return normalizeDraft(raw, { attachmentTypes: attachmentKinds().map(t => t.value) });
 }
 
-/** Weapon skills: the usual ones plus any other skill a world weapon uses. */
 function weaponSkills() {
     const used = game.items.filter(item => item.type === "weapon").map(item => item.system?.skill?.value).filter(Boolean);
     return [...new Set([...WEAPON_SKILLS, ...used])];
 }
 
-/** Whether only GMs can edit an item (no player owns it, by default or by name). */
 function gmOnly(item) {
     const owner = CONST.DOCUMENT_OWNERSHIP_LEVELS.OWNER;
     if ((item.ownership?.default ?? 0) >= owner) return false;
     return !Object.entries(item.ownership ?? {}).some(([id, level]) => id !== "default" && level >= owner && game.users.get(id) && !game.users.get(id).isGM);
 }
 
-/**
- * World property items (type itemmodifier) the maker offers, one per name; ones in an "Item
- * Properties" folder win. Only properties no player can edit, so nobody can slip changed stats into
- * other people's items.
- */
+// Only properties no player can edit: a changed one would be copied into other people's items.
 export function propertyItems() {
     const byName = new Map();
     const inPropertyFolder = item => /propert/i.test(item.folder?.name ?? "");
@@ -112,15 +83,10 @@ export function propertyItems() {
     return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** The price table: the GMs' values where set, the defaults elsewhere. */
 export function priceTable() {
     return normalizeTable(game.settings.get(MODULE_ID, PRICES_SETTING));
 }
 
-/**
- * A draft's price (line by line), what crafting it takes, and the design warnings, from the price
- * table and the chosen properties' names.
- */
 function draftDetails(draft, table = priceTable()) {
     const props = new Map(propertyItems().map(item => [item.id, item]));
     const chosen = draft.properties.filter(p => props.has(p.id)).map(p => ({ name: props.get(p.id).name, rank: p.rank }));
@@ -128,10 +94,6 @@ function draftDetails(draft, table = priceTable()) {
     return { price, crafting: craftingPlan(draft, table, price.total), warnings: designWarnings(draft, table, chosen) };
 }
 
-/**
- * What GMs saved in the price table: only values that differ from the defaults, so later default
- * changes still reach rows nobody changed.
- */
 function tableChanges(values, properties) {
     const changed = { values: {}, properties: {} };
     for (const row of PRICE_SECTIONS.flatMap(section => section.rows)) {
@@ -148,14 +110,7 @@ function plainText(html) {
     return String(html ?? "").replace(/<[^>]+>/g, " ").replace(/\[[A-Z]{2}\]/g, "").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
 }
 
-/* -------------------------------------------- */
-/*  Requests (players relay through the GM)     */
-/* -------------------------------------------- */
-
-/**
- * Icons and subfolders of a folder inside the allowed icon folders. For a player (relayed), folders
- * Foundry marks private are left out, as Foundry's own file browser does for them.
- */
+// A player's request runs with the GM's file permissions, so folders Foundry marks private are left out here.
 async function browse(path, { forPlayer = false } = {}) {
     const clean = cleanFolderPath(path);
     if (!clean || !isWithinRoots(clean, iconRoots())) throw new Error("That folder is not one of the icon folders.");
@@ -170,7 +125,6 @@ async function browse(path, { forPlayer = false } = {}) {
     };
 }
 
-/** Private folders seen while browsing (GM side), so a player cannot open one by its path. */
 const privateDirs = new Set();
 
 export async function listIcons(path) {
@@ -178,21 +132,18 @@ export async function listIcons(path) {
     return request("itemMakerBrowse", { path });
 }
 
-/** The "Item Maker" Item folder and the creator's folder in it (GM). */
 async function makerFolder(user) {
     let root = game.folders.find(f => f.type === "Item" && f.getFlag(MODULE_ID, FOLDER_FLAG) === "root");
     root ??= await Folder.implementation.create({ name: "Item Maker", type: "Item", color: "#1b3a57", sorting: "a", flags: { [MODULE_ID]: { [FOLDER_FLAG]: "root" } } });
-    // Found by its flag, wherever a GM moved it.
     const mine = game.folders.find(f => f.type === "Item" && f.getFlag(MODULE_ID, FOLDER_FLAG) === user.id);
     return mine ?? Folder.implementation.create({ name: user.name, type: "Item", folder: root.id, sorting: "a", flags: { [MODULE_ID]: { [FOLDER_FLAG]: user.id } } });
 }
 
-/** Create an item for `user` from a draft (GM side); the price is worked out here. Returns the new Item. */
+// Runs on the GM's client for a player: nothing in the draft is trusted.
 async function createFor(rawDraft, user) {
     const draft = normalize(rawDraft);
     const errors = validateDraft(draft);
     if (errors.length) throw new Error(errors.join(" "));
-    // Only icons from the allowed folders, or the type's default image.
     if (draft.img && !isWithinRoots(draft.img.split("/").slice(0, -1).join("/"), iconRoots()) && draft.img !== defaultImage(draft.type)) draft.img = "";
 
     const { price, crafting, warnings } = draftDetails(draft);
@@ -218,10 +169,7 @@ async function createFor(rawDraft, user) {
     return item;
 }
 
-/**
- * The properties' Active Effects on the new item, as the system's item sheet adds them when a
- * property is dropped on armour, a weapon or an attachment (including syncing them to the ranks).
- */
+// The system transfers a property's effects only when it is dropped on the sheet; these are the same steps.
 async function copyPropertyEffects(item, draft, properties) {
     if (!EFFECT_TARGET_TYPES.has(item.type)) return;
     const effects = draft.properties.flatMap(({ id }) => (properties.get(id)?.effects ?? []).map(effect => {
@@ -239,15 +187,10 @@ async function copyPropertyEffects(item, draft, properties) {
     }
 }
 
-/** Create an item from a draft, on the active GM's client. Returns the new Item. */
 async function createItem(draft) {
     const { uuid } = await request("itemMakerCreate", { draft });
     return fromUuid(uuid);
 }
-
-/* -------------------------------------------- */
-/*  Window                                      */
-/* -------------------------------------------- */
 
 export class ItemMakerApp extends SceneSpaceApp {
     static DEFAULT_OPTIONS = {
@@ -280,14 +223,12 @@ export class ItemMakerApp extends SceneSpaceApp {
         body: { template: TEMPLATE, scrollable: [".azim-form", ".azim-icons", ".azim-prices"] }
     };
 
-    /** The form, kept across renders (and while the window is closed, until it is cleared). */
     static draft = emptyDraft("weapon");
 
     picker = { root: null, path: null, dirs: [], files: [], filter: "", loading: false, error: "", more: 0 };
     busy = "";
     rootsOpen = false;
     propertyQuery = "";
-    /** The open view: "market", "form" (Item Maker), "vehicle" (Vehicle Maker) or "prices". Kept across openings. */
     static view = "market";
 
     get view() {
@@ -373,7 +314,6 @@ export class ItemMakerApp extends SceneSpaceApp {
         };
     }
 
-    /** The price table: every row, and a row per world property (GMs edit, players read). */
     #pricesContext() {
         const table = priceTable();
         const keys = [...new Set(propertyItems().map(item => propertyKey(item.name)))].sort();
@@ -403,13 +343,10 @@ export class ItemMakerApp extends SceneSpaceApp {
         if (this.view === "vehicle") bindVehicleMaker(this, root);
         const form = root.querySelector(".azim-form");
         if (!form) return;
-        // Typing updates the draft without re-rendering (focus and caret stay).
         form.addEventListener("input", event => this.#readField(event.target));
         form.addEventListener("change", event => this.#readField(event.target));
         form.addEventListener("submit", event => event.preventDefault());
 
-        // The property search keeps its text, results and focus across re-renders (e.g. when an icon
-        // listing arrives from the GM while someone is typing).
         const search = root.querySelector("[data-azim-prop-search]");
         if (search && this.propertyQuery) {
             search.value = this.propertyQuery;
@@ -439,7 +376,6 @@ export class ItemMakerApp extends SceneSpaceApp {
         this.#showPrice();
     }
 
-    /** The price (line by line), crafting and design warnings under the stats; updated as the form changes. */
     #showPrice() {
         const box = this.element?.querySelector("[data-azim-price]");
         if (!box) return;
@@ -472,7 +408,6 @@ export class ItemMakerApp extends SceneSpaceApp {
         }
         if (!name) return;
         const value = input.type === "checkbox" ? input.checked : input.value;
-        // Keep exactly what is typed in text fields; numbers and choices are cleaned.
         const next = normalize({ ...this.draft, [name]: value });
         if (input.type === "text" || input.tagName === "TEXTAREA") next[name] = String(value).slice(0, input.maxLength > 0 ? input.maxLength : undefined);
         this.draft = next;
@@ -480,7 +415,6 @@ export class ItemMakerApp extends SceneSpaceApp {
         else this.#showPrice();
     }
 
-    /** Similarly named items the user can see, under the name field. */
     #showSimilar() {
         const box = this.element?.querySelector("[data-azim-similar]");
         if (!box) return;
@@ -507,7 +441,6 @@ export class ItemMakerApp extends SceneSpaceApp {
             <i class="fa-solid fa-plus" inert></i> ${escape(item.name)}</button></li>`).join("");
     }
 
-    /** Show a folder's listing: at once when it was listed before, otherwise when it arrives. */
     async #load(path) {
         this.picker.error = "";
         const cached = this.#listings.get(path);
@@ -547,13 +480,10 @@ export class ItemMakerApp extends SceneSpaceApp {
         this.render({ parts: ["body"] });
     }
 
-    /** Forget folder listings when the window reopens, so new icons show up. */
     _onClose(options) {
         this.#listings.clear();
         super._onClose(options);
     }
-
-    /* Actions */
 
     static #onSetType(event, target) {
         this.draft = normalize({ ...this.draft, type: target.dataset.type });
@@ -611,7 +541,6 @@ export class ItemMakerApp extends SceneSpaceApp {
             const item = await createItem(draft);
             ui.notifications.info(`Created ${item?.name ?? draft.name} in Item Maker › ${game.user.name}.`);
             item?.sheet?.render(true);
-            // A fresh form of the same type; the icon folder stays where it was.
             this.draft = emptyDraft(draft.type);
         } catch (error) {
             ui.notifications.error(error.message || "The item could not be created.");
@@ -621,7 +550,6 @@ export class ItemMakerApp extends SceneSpaceApp {
         }
     }
 
-    /** Switch views (the tabs at the top). */
     static #onSetView(event, target) {
         this.view = target.dataset.view;
         this.render();
@@ -636,7 +564,6 @@ export class ItemMakerApp extends SceneSpaceApp {
             const key = input.dataset.priceProperty;
             raw.properties[key] = { ...raw.properties[key], [input.dataset.field]: input.value };
         }
-        // Rows for properties no longer in the world keep what was saved for them.
         const stored = game.settings.get(MODULE_ID, PRICES_SETTING) ?? {};
         const table = normalizeTable({ values: raw.values, properties: { ...(stored.properties ?? {}), ...raw.properties } });
         await game.settings.set(MODULE_ID, PRICES_SETTING, tableChanges(table.values, table.properties));
@@ -681,10 +608,6 @@ export class ItemMakerApp extends SceneSpaceApp {
     }
 }
 
-/* -------------------------------------------- */
-/*  Setup                                       */
-/* -------------------------------------------- */
-
 export function initItemMaker() {
     game.settings.register(MODULE_ID, PATHS_SETTING, {
         name: "Item Maker icon folders",
@@ -694,7 +617,6 @@ export function initItemMaker() {
         default: DEFAULT_ICON_PATHS,
         onChange: () => foundry.applications.instances.get(ItemMakerApp.DEFAULT_OPTIONS.id)?.render()
     });
-    // Only the GMs' changes to the default prices (item-prices.js); edited in the Item Maker.
     game.settings.register(MODULE_ID, PRICES_SETTING, {
         name: "Item Maker price table",
         scope: "world",

@@ -97,7 +97,6 @@ test("icon folders: clean paths, sources, and staying inside the allowed folders
     assert.equal(isWithinRoots("icons/weaponsx", roots), false);
     assert.equal(isWithinRoots("icons/weapons/../../worlds", roots), false);
     assert.equal(isWithinRoots("worlds/test", roots), false);
-    // Folder paths from Foundry's browser are URL-encoded.
     assert.equal(cleanFolderPath("worlds/test/Mass%20Effect"), "worlds/test/Mass Effect");
     assert.equal(isWithinRoots("worlds/test/Mass%20Effect/Weapons", ["worlds/test/Mass%20Effect"]), true);
     assert.equal(isWithinRoots("worlds/test/Mass Effect/Weapons", ["worlds/test/Mass%20Effect"]), true);

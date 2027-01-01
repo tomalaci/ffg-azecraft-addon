@@ -1,13 +1,5 @@
-/**
- * Mass Effect style for the starwarsffg character and NPC (minion, rival, nemesis) sheets, matching
- * the mission dashboard HUD.
- *
- * The system's sheet stylesheet is unlayered, so it beats anything in Foundry's "modules" CSS layer
- * regardless of specificity. This theme is therefore added as its own (unlayered) <link> and scoped
- * to sheets tagged with the `azcs` class, which is added to character sheets when they render.
- * The sheet's markup is the system's (see templates/actors/ffg-character-sheet.html for the rows the
- * addon removes); only its look changes.
- */
+// Added as an unlayered <link>, not through module.json: the system's stylesheet is unlayered, so it beats
+// anything in Foundry's "modules" CSS layer whatever the specificity.
 
 const MODULE_ID = "ffg-azecraft-addon";
 const SETTING = "characterSheetTheme";
@@ -42,7 +34,6 @@ export function initCharacterSheetTheme() {
         if (enabled()) addStylesheet();
     });
 
-    // ActorSheet is an Application V1 sheet in starwarsffg 2.0: html is a jQuery object.
     Hooks.on("renderActorSheet", (app, html) => {
         if (!enabled() || !THEMED_TYPES.has(app.actor?.type)) return;
         const element = app.element?.[0] ?? html?.[0]?.closest?.(".app");

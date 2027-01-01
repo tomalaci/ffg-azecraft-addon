@@ -1,23 +1,9 @@
-/**
- * The character sheet's "Adjust XP" (eraser icon on the XP log tab), replaced. Players record
- * spending there, but the system changed the total XP along with the available XP, so the total no
- * longer showed all XP ever given. Now it changes available XP only (negative: XP spent; positive:
- * spent XP given back); the total is XP given, set by GMs in XP Management. It is logged like
- * before: an "adjusted" entry with the reason. XP Management's per-character Adjust XP button uses
- * the same dialog.
- */
-
 import { logDate, xpStatus, xpSummary } from "./xp-core.js";
 
 const PATCHED = Symbol("azecraftXpAdjust");
 const { DialogV2 } = foundry.applications.api;
 const esc = text => foundry.utils.escapeHTML(String(text ?? ""));
 
-/**
- * Ask for an amount and reason, then change the character's available XP and log it.
- * @returns {Promise<{amount: number, reason: string, before: object, after: object}|null>}
- *          null when cancelled; before/after: {total, available}
- */
 export async function adjustXp(actor) {
     const result = await DialogV2.prompt({
         window: { title: game.i18n.localize("SWFFG.XP.Adjust.Window.Title"), icon: "fa-solid fa-eraser" },
@@ -47,7 +33,6 @@ export async function adjustXp(actor) {
         date: logDate(),
         description: reason
     };
-    // The total (all XP given) is left to GMs.
     await actor.update({
         "system.experience.available": stored.available + amount,
         "flags.starwarsffg.xpLog": [entry, ...entries]
@@ -79,7 +64,7 @@ function patchSheets() {
 }
 
 export function initXpAdjust() {
-    // The system registers its sheets during its own (async) init; patch once they exist.
+    // The system registers its sheets after awaits in its init hook, so they may not exist yet at setup.
     Hooks.once("setup", patchSheets);
     Hooks.once("ready", patchSheets);
 }

@@ -1,25 +1,12 @@
-/**
- * Eyedropper for drawings (precise drawing, see docs/precise-drawing.md): with the drawing controls
- * open, hold K and the active tool button shows the colour under the pointer; letting go stores it as
- * the line colour (with Shift: the fill colour) of new drawings, in Foundry's own default drawing
- * settings. While K is held the scene is shown without darkness and weather, so the map's own
- * colours are picked.
- */
-
 import { MODULE_ID, SETTINGS, pixelToColor } from "./drawing-core.js";
 
 const enabled = () => game.settings.get(MODULE_ID, SETTINGS.eyedropper);
 const drawingsActive = () => canvas.ready && ui.controls?.control?.name === "drawings";
 const isShift = () => game.keyboard.isModifierActive(foundry.helpers.interaction.KeyboardManager.MODIFIER_KEYS.SHIFT);
 
-/** What was changed while K is held, to put back afterwards (null when not picking). */
 let picking = null;
 
-/**
- * The colour under the pointer. The primary group's render texture has the background, tiles, tokens
- * and drawings, without lighting or the interface (it still has darkness and weather, hidden while
- * picking).
- */
+/** Foundry's primary render texture holds the map, tiles, tokens and drawings, without lighting or the interface. */
 function colorUnderPointer() {
     const { x, y } = canvas.stage.toGlobal(canvas.mousePosition);
     const pixel = canvas.app.renderer.extract.pixels(canvas.primary.renderTexture, new PIXI.Rectangle(x, y, 1, 1));
@@ -28,7 +15,6 @@ function colorUnderPointer() {
     return picked;
 }
 
-/** Show the colour on the active tool button: as background for fill (Shift), as outline for line. */
 function showColor(color) {
     const button = document.querySelector('#scene-controls-tools button.tool[aria-pressed="true"]');
     if (!button) return;
@@ -60,10 +46,6 @@ function start() {
     onPointerMove();
 }
 
-/**
- * Put the scene back; `pick` stores the colour under the pointer first. `live` is false while the
- * canvas is being torn down.
- */
 async function finish(pick, live = true) {
     const changed = picking;
     picking = null;
@@ -71,7 +53,7 @@ async function finish(pick, live = true) {
     canvas.stage?.off("pointerdown", onPointerMove);
     const picked = pick && live ? colorUnderPointer() : null;
     if (changed.darkness !== 0) {
-        // Initialising the environment also writes the level into the scene's data (not saved).
+        // Foundry's initialize() also writes the level into the scene's data, so that has to be put back too.
         if (live) canvas.environment.initialize({ environment: { darknessLevel: changed.darkness } });
         else changed.scene.environment.darknessLevel = changed.darkness;
     }
@@ -103,7 +85,6 @@ export function registerEyedropper() {
         },
         onUp: () => {
             if (!picking) return false;
-            // Always put the scene back, also when the controls were switched while K was held.
             finish(drawingsActive(), canvas.ready).catch(error => {
                 console.error(error);
                 ui.notifications.error(`Eyedropper: ${error.message}`);
@@ -111,7 +92,6 @@ export function registerEyedropper() {
             return true;
         }
     });
-    // Leaving the scene while K is held.
     Hooks.on("canvasTearDown", () => {
         if (picking) finish(false, false);
     });

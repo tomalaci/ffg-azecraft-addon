@@ -1,8 +1,3 @@
-/**
- * Dashboard lifecycle: follows the Scene *this client* is viewing, mounts at most one HUD,
- * routes document hooks to the parts they affect, and coalesces bursts of updates.
- */
-
 import { MISSION_PANELS, MODULE_ID, SETTINGS } from "./constants.js";
 import { isDashboardEnabled, normalizeDashboardConfig, referencedUuids } from "./dashboard-state.js";
 import { readActiveSquad, readSquads, rememberLedgerChoice, rememberedLedger } from "./squads.js";
@@ -34,13 +29,10 @@ function plainText(html) {
 }
 
 export class DashboardController {
-    /** @type {MissionDashboardApp|null} */
     app = null;
 
-    /** Latest view model rendered by the app. */
     view = null;
 
-    /** Bumped whenever the viewed Scene or its config identity changes; stale async work is dropped. */
     #sceneGeneration = 0;
     #missionSeq = 0;
     #sceneId = null;
@@ -49,15 +41,7 @@ export class DashboardController {
     #timer = null;
     #trackerApps = {};
 
-    /**
-     * The entry this client is viewing per tab: `index` into the entries of `ledger` (null = the
-     * newest). In memory only. Which ledger a tab shows is remembered per squad in a client setting.
-     */
     #panelView = {};
-
-    /* -------------------------------------------- */
-    /*  Lifecycle                                   */
-    /* -------------------------------------------- */
 
     get scene() {
         return game.scenes?.viewed ?? null;
@@ -75,11 +59,9 @@ export class DashboardController {
         };
     }
 
-    /** Re-evaluate the viewed Scene from scratch. */
     sync() {
         this.#sceneGeneration++;
         this.#missionSeq++;
-        // Config or Scene changed (e.g. a new default ledger): everyone returns to the defaults.
         this.#panelView = {};
         const scene = this.scene;
 
@@ -89,7 +71,6 @@ export class DashboardController {
         }
 
         if (this.#sceneId !== scene.id) {
-            // A different Scene: drop per-scene UI state and any stale content immediately.
             this.unmount();
             this.#sceneId = scene.id;
         }
@@ -99,7 +80,6 @@ export class DashboardController {
     }
 
     unmount() {
-        // Invalidate every in-flight flush so a pending enrichment cannot remount the HUD.
         this.#sceneGeneration++;
         this.#missionSeq++;
         clearTimeout(this.#timer);
@@ -116,13 +96,10 @@ export class DashboardController {
         }
     }
 
-    /** Queue parts for rebuilding; bursts within one tick are coalesced. */
     refresh(...parts) {
         if (!this.#sceneId) return;
         for (const part of parts) this.#pending.add(part);
 
-        // Mission content may have changed access or text: an in-flight enrichment is stale from now
-        // on, even before the queued rebuild starts, so it can never render revoked content.
         if (parts.includes("mission") || parts.includes("intel")) this.#missionSeq++;
 
         if (this.#timer) return;
@@ -171,12 +148,10 @@ export class DashboardController {
         this.view = view;
 
         if (!needsMission) {
-            // Before the first mount, the in-flight full flush renders these parts too.
             if (this.app) await this.#render(quickParts);
             return;
         }
 
-        // Cards and header need no async work; show them now if the HUD is already mounted.
         if (this.app && quickParts.length) await this.#render(quickParts);
 
         const seq = this.#missionSeq;
@@ -188,14 +163,12 @@ export class DashboardController {
             }))
         );
 
-        // Dropped if the Scene changed, the HUD unmounted, or a newer mission refresh was queued.
         if (generation !== this.#sceneGeneration || seq !== this.#missionSeq || !this.#sceneId) return;
 
         view.mission = { objective, objectiveText: plainText(objective.html) };
         view.intel = intel;
         view.people = buildPeople(config, user);
         view.title = missionTitle({ objective }, scene);
-        // The first mount waits for mission content so no placeholder text flashes.
         await this.#render(this.app ? ["mission", "intel", "header"] : ALL_PARTS);
     }
 
@@ -203,7 +176,6 @@ export class DashboardController {
         if (!this.app) {
             const app = this.app = new MissionDashboardApp(this);
             await app.render({ force: true });
-            // Art/landing Scenes can ask to be fitted into the frame once, when they open.
             if (app === this.app && this.scene?.flags?.[MODULE_ID]?.dashboard?.fitOnOpen) {
                 requestAnimationFrame(() => app.fitScene());
             }
@@ -214,7 +186,6 @@ export class DashboardController {
         await this.app.render({ parts });
     }
 
-    /** Header chips: Fame and Credits, when their trackers are readable. */
     #standingSummary() {
         const summary = {};
         for (const kind of Object.keys(TRACKERS)) {
@@ -232,11 +203,6 @@ export class DashboardController {
         return summary;
     }
 
-    /**
-     * Page one mission panel through its history on this client only.
-     * @param {string} panelKey
-     * @param {number} step   -1 for an earlier entry, +1 for a later one, 0 for the newest
-     */
     showEntry(panelKey, step) {
         if (!MISSION_PANELS.some(p => p.key === panelKey)) return;
         const panel = panelKey === "intel" ? this.view?.intel : this.view?.mission?.[panelKey];
@@ -247,40 +213,25 @@ export class DashboardController {
         this.refresh(panelKey === "intel" ? "intel" : "mission");
     }
 
-    /**
-     * Switch one tab to another ledger on this client only, starting at its newest entry.
-     * @param {string} panelKey
-     * @param {string|null} ledgerUuid   null returns to the default ledger
-     */
     showLedger(panelKey, ledgerUuid) {
         if (!MISSION_PANELS.some(p => p.key === panelKey)) return;
         this.#panelView[panelKey] = { ledger: ledgerUuid || null, index: null };
 
-        // Remembered per squad in this browser; the setting's onChange refreshes the tabs.
         const squad = readActiveSquad();
         if (squad) rememberLedgerChoice(squad, panelKey, ledgerUuid || null);
         else this.refresh(panelKey === "intel" ? "intel" : "mission");
     }
-
-    /* -------------------------------------------- */
-    /*  Apps                                        */
-    /* -------------------------------------------- */
 
     openConfig(scene = this.scene) {
         if (!game.user.isGM || !scene) return;
         DashboardConfigApp.openFor(scene);
     }
 
-    /** Open the Reputation or Resources tracker window. */
     openTracker(kind = "reputation") {
         if (!TRACKERS[kind]) return;
         this.#trackerApps[kind] ??= new TrackerApp(kind);
         this.#trackerApps[kind].render({ force: true });
     }
-
-    /* -------------------------------------------- */
-    /*  Hook routing                                */
-    /* -------------------------------------------- */
 
     registerHooks() {
         Hooks.on("canvasReady", () => this.sync());
@@ -295,7 +246,6 @@ export class DashboardController {
 
         const onActor = actor => {
             if (!actor || actor.isToken) return;
-            // The header sums the members' credits.
             if (this.#refs.actors.has(actor.uuid)) this.refresh("rail", "header");
             if (this.#refs.people.has(actor.uuid)) this.refresh("intel");
         };
@@ -307,7 +257,6 @@ export class DashboardController {
         const onItem = item => onActor(item.parent);
         for (const hook of ["createItem", "updateItem", "deleteItem"]) Hooks.on(hook, onItem);
 
-        // Effects also change the squad effects strip in the header.
         const onEffect = effect => {
             const actor = effect.parent?.documentName === "Item" ? effect.parent.parent : effect.parent;
             if (!actor || actor.isToken) return;
@@ -317,7 +266,6 @@ export class DashboardController {
         for (const hook of ["createActiveEffect", "updateActiveEffect", "deleteActiveEffect"]) Hooks.on(hook, onEffect);
         Hooks.on("azecraftSquadConditions", () => this.refresh("rail", "header"));
 
-        // Any change to a mission ledger (new entry, edit, ownership, rename) can change a tab.
         const onPage = page => {
             if (ledgerPanel(page.parent)) this.refresh("mission", "intel");
             if (this.#isTracker(page.parent)) this.#onTrackerChanged();
@@ -332,8 +280,6 @@ export class DashboardController {
 
         for (const hook of ["createJournalEntry", "updateJournalEntry", "deleteJournalEntry"]) Hooks.on(hook, onEntry);
 
-        // A role change (e.g. promotion to Assistant GM) invalidates every permission-filtered view.
-        // Document ownership changes arrive through the Actor/Journal hooks above.
         Hooks.on("updateUser", (user, changes) => {
             if ("role" in changes && user.isSelf) this.sync();
         });

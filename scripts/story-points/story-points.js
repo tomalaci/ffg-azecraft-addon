@@ -1,19 +1,3 @@
-/**
- * Mass Effect themed story points: replaces the starwarsffg Light/Dark destiny tracker's look and
- * wording with a tug-of-war bar: the players' points (default name "Destiny") in blue from the
- * left, the GM's points (default "Doom") in red from the right. Both names are world
- * settings.
- *
- * The pool is the system's dPoolLight / dPoolDark world settings. Players cannot write world
- * settings, so a player's spend goes over the module socket to the active GM, who applies spends one
- * at a time and posts the chat card. The system's own tracker keeps running hidden (its Star Wars
- * GM menu, Group Manager and the Force-die destiny roll, is not offered).
- *
- * Each squad has its own pool. The system settings hold the active squad's; when the GMs activate
- * another squad, the active GM files the pool under the old squad and loads the new one's
- * (`storyPointsBySquad`, see switchSquadPool).
- */
-
 import { storyPointsBox } from "./story-layout.js";
 import { readSquads, readActiveSquad } from "../mission-dashboard/squads.js";
 import { SIDES, shiftPool, switchSquadPool, fromSystemPool, poolCapacity, poolSegments, resizePool, squadShare, toSystemPool, usePoint } from "./story-pool.js";
@@ -41,7 +25,6 @@ function readPool() {
     return fromSystemPool(game.settings.get(SYSTEM_ID, "dPoolLight"), game.settings.get(SYSTEM_ID, "dPoolDark"));
 }
 
-/** An element's box on screen, or null when it is missing or not displayed. */
 function visibleRect(selector) {
     const element = document.querySelector(selector);
     if (!element) return null;
@@ -57,11 +40,7 @@ async function writePool(pool) {
     await game.settings.set(SYSTEM_ID, "dPoolDark", dark);
 }
 
-/**
- * Spend one point from a side (GM client only): re-read the pool, move the point, then post the chat
- * card as the user who spent it. Spends run one at a time, so two players spending at once each
- * move a point (or the second is told none are left).
- */
+// Spends and squad switches read the pool and then write it: one at a time, or they lose points or hit the wrong squad.
 let useQueue = Promise.resolve();
 function applyUse(side, userId) {
     const run = async () => {
@@ -90,10 +69,6 @@ function applyUse(side, userId) {
     return useQueue;
 }
 
-/**
- * Active GM only: make the system pool the active squad's (file the old squad's pool, load the new
- * one's). Queued with spends, so a spend never lands on the wrong squad.
- */
 function syncSquadPool() {
     const run = async () => {
         if (game.user !== game.users.activeGM) return;
@@ -130,7 +105,6 @@ export class StoryPointsApp extends HandlebarsApplicationMixin(ApplicationV2) {
     #onResize = () => this.#position();
 
     _insertElement(element) {
-        // Above the mission dashboard (z-index 1 in #interface), below Foundry's own UI columns.
         const existing = document.getElementById(element.id);
         if (existing) existing.replaceWith(element);
         else document.getElementById("interface").prepend(element);
@@ -147,7 +121,6 @@ export class StoryPointsApp extends HandlebarsApplicationMixin(ApplicationV2) {
             label,
             segments: poolSegments(pool).map((side, index, all) => ({
                 side,
-                // The segment next to the boundary is the one a flip moves.
                 edge: side === SIDES.squad ? all[index + 1] !== SIDES.squad : all[index - 1] !== SIDES.threat
             })),
             empty: pool.squad + pool.threat === 0,
@@ -160,7 +133,6 @@ export class StoryPointsApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
     async _onFirstRender(context, options) {
         await super._onFirstRender(context, options);
-        // Sit right of the player list, in the corner under the dashboard's squad rail.
         this.#observer = new ResizeObserver(this.#onResize);
         for (const id of ["players", "players-active", "hotbar"]) {
             const element = document.getElementById(id);
@@ -185,8 +157,6 @@ export class StoryPointsApp extends HandlebarsApplicationMixin(ApplicationV2) {
     #position() {
         const element = this.element;
         if (!element) return;
-        // With the dashboard shown, the bar runs from the squad rail's left edge (--azd-left) to where
-        // the mission tabs start (--azd-bar-left).
         const dashboard = document.querySelector("#azecraft-mission-dashboard:not(.azd--hidden)");
         const barLeft = dashboard ? parseFloat(dashboard.style.getPropertyValue("--azd-bar-left")) : NaN;
         const railLeft = dashboard ? parseFloat(dashboard.style.getPropertyValue("--azd-left")) : NaN;
@@ -206,11 +176,6 @@ export class StoryPointsApp extends HandlebarsApplicationMixin(ApplicationV2) {
         element.classList.toggle("azsp--narrow", box.narrow);
     }
 
-    /* -------------------------------------------- */
-    /*  Actions                                     */
-    /* -------------------------------------------- */
-
-    /** Use one point from a side; it passes to the other side. Players may only use squad points. */
     static async #onUse(event, target) {
         const side = target.dataset.side;
         if (side === SIDES.threat && !game.user.isGM) return;
@@ -228,17 +193,14 @@ export class StoryPointsApp extends HandlebarsApplicationMixin(ApplicationV2) {
             ui.notifications.warn("A GM needs to be online to use a story point.");
             return;
         }
-        // Players cannot write world settings: the active GM applies the spend (see initStoryPoints).
         game.socket.emit(SOCKET, { type: "useStoryPoint", side });
     }
 
-    /** GM: move a point to or from one side (the other side gives or takes it). */
     static async #onAdjust(event, target) {
         if (!game.user.isGM) return;
         await writePool(shiftPool(readPool(), target.dataset.side, Number(target.dataset.delta)));
     }
 
-    /** GM: grow or shrink the whole pool (see resizePool for which side changes). */
     static async #onResizePool(event, target) {
         if (!game.user.isGM) return;
         await writePool(resizePool(readPool(), Number(target.dataset.delta)));
@@ -246,7 +208,6 @@ export class StoryPointsApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
 }
 
-/** Re-theme the system's remaining Star Wars wording (Group Manager, destiny roll chat button). */
 function overrideSystemWording() {
     const label = names();
     const set = (key, value) => foundry.utils.setProperty(game.i18n.translations, key, value);
@@ -300,7 +261,6 @@ export function initStoryPoints() {
         default: {}
     });
 
-    // Every squad keeps its own pool, also when the system's own tracker is used.
     Hooks.once("ready", () => syncSquadPool());
     for (const hook of ["updateSetting", "createSetting"]) {
         Hooks.on(hook, setting => {
@@ -316,8 +276,7 @@ export function initStoryPoints() {
 
     Hooks.once("ready", () => {
         if (!game.settings.get(MODULE_ID, SETTINGS.enabled)) return;
-        // Player spends: applied by the active GM only (other GMs ignore them).
-        // The chat card names who Foundry says sent the request, not a user id inside the message.
+        // The player is Foundry's senderId, never a user id from the message, which any client can forge.
         game.socket.on(SOCKET, (data, senderId) => {
             if (data?.type !== "useStoryPoint" || game.user !== game.users.activeGM) return;
             const player = game.users.get(senderId);
@@ -329,7 +288,6 @@ export function initStoryPoints() {
         app.render({ force: true });
     });
 
-    // Any change to the pool (from this widget, the system, the Group Manager or another client).
     Hooks.on("updateSetting", setting => {
         if (setting.key === `${SYSTEM_ID}.dPoolLight` || setting.key === `${SYSTEM_ID}.dPoolDark`) app?.render();
     });

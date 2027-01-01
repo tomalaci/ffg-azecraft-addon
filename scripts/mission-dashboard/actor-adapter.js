@@ -1,16 +1,5 @@
-/**
- * starwarsffg (2.0.x, Genesys mode) Actor -> normalized, permission-filtered card view model.
- *
- * All knowledge of the system's Actor shape lives here. Verified against starwarsffg 2.0.3:
- * - actor.system.stats.{wounds,strain}.{value,max} are accumulated values and thresholds after
- *   prepareDerivedData (ActorFFG) and active effects, the same values the character sheet shows.
- * - actor.system.stats.soak.value and actor.system.stats.defence.{melee,ranged} are the sheet values.
- * - Species and career are embedded Items of type "species"/"career"; system.species.value and
- *   system.career.value are legacy text fields, used only as a fallback.
- * - Critical injuries are embedded Items of type "criticalinjury" with system.severity.
- * - Desire is the Genesys Motivation field system.motivation.desire (rich text, edited on the sheet's
- *   Basic Information tab); the card shows it as plain text and can write it back as paragraphs.
- */
+// starwarsffg keeps species and career as embedded Items; system.species.value and
+// system.career.value are its legacy text fields, so they are only a fallback.
 
 import { DESIRE_MAX_LENGTH, FLAG_KEY, MODULE_ID, OWNERSHIP, PLACEHOLDER_ART } from "./constants.js";
 import { findPower, normalizeConcentration } from "../powers/power-catalog.js";
@@ -18,7 +7,6 @@ import { effectChips } from "../effects/effect-core.js";
 
 const CRITICAL_INJURY_TYPE = "criticalinjury";
 
-/** Number or null; never turns a missing value into 0. */
 export function toNumber(value) {
     if (value === null || value === undefined || value === "") {
         return null;
@@ -36,7 +24,6 @@ function track(stat) {
     const value = toNumber(stat?.value);
     const threshold = toNumber(stat?.max);
     const known = value !== null && threshold !== null && threshold > 0;
-    // The bar clamps to its track; the displayed numbers never do.
     const percent = known ? Math.min(100, Math.max(0, Math.round((value / threshold) * 100))) : 0;
 
     return {
@@ -45,7 +32,6 @@ function track(stat) {
         valueLabel: formatNumber(value),
         thresholdLabel: formatNumber(threshold),
         percent,
-        // starwarsffg derives stats.woundsOverThreshold / strainOverThreshold as value - max.
         overThreshold: known && value > threshold
     };
 }
@@ -71,7 +57,6 @@ export function readDashboardFlags(actor) {
 
 const ENTITIES = { amp: "&", lt: "<", gt: ">", quot: "\"", "#39": "'", apos: "'", nbsp: " " };
 
-/** Rich-text HTML to plain text with paragraph breaks. Pure (no DOM), for display only. */
 export function htmlToText(html) {
     return String(html ?? "")
         .replace(/<br\s*\/?>/gi, "\n")
@@ -83,7 +68,6 @@ export function htmlToText(html) {
         .trim();
 }
 
-/** Plain text to simple paragraph HTML, escaping everything. Pure. */
 export function textToHtml(text) {
     const escape = value => value.replace(/[&<>"']/g, c => `&${{ "&": "amp", "<": "lt", ">": "gt", "\"": "quot", "'": "#39" }[c]};`);
     return String(text ?? "")
@@ -94,19 +78,14 @@ export function textToHtml(text) {
         .join("");
 }
 
-/** True when the HTML uses formatting that a plain-text edit would lose (anything but p/br). */
 export function hasRichFormatting(html) {
     return /<(?!\/?(p|br)\b)[a-z]/i.test(String(html ?? ""));
 }
 
-/**
- * Actor types whose starwarsffg sheet shows the Motivations block (Strength, Flaw, Desire, Fear).
- * `system.motivation` is not part of their default data: it only exists once someone has typed
- * into one of those sheet fields, so a missing field means "empty", not "unsupported".
- */
+// Only these starwarsffg sheets have Motivations. system.motivation is not in the system's default data:
+// it exists once someone fills in a field, so missing means empty, not unsupported.
 const MOTIVATION_TYPES = new Set(["character", "nemesis", "rival"]);
 
-/** The Genesys Desire motivation, or null when this Actor type has no motivations. */
 export function readDesire(actor) {
     if (!MOTIVATION_TYPES.has(actor?.type)) return null;
 
@@ -122,13 +101,6 @@ function permissionLevel(actor, user) {
     return OWNERSHIP.NONE;
 }
 
-/**
- * Build the card view model for one party slot.
- * @param {{id: string, actorUuid: string|null}} slot
- * @param {Actor|null} actor   Resolved world Actor, or null if missing
- * @param {User} user
- */
-/** Concentration powers the character is keeping up (Biotics / Tech tabs), as labels. */
 export function readConcentration(actor) {
     return normalizeConcentration(actor?.flags?.[MODULE_ID]?.concentration)
         .map(id => ({ id, label: findPower(id).label }));
@@ -201,11 +173,9 @@ export function buildCharacterCard(slot, actor, user) {
             ranged: formatNumber(toNumber(stats?.defence?.ranged))
         },
         criticalInjuries,
-        // The character's own money (sheet: Credits); the header sums it for the squad.
         credits: toNumber(stats?.credits?.value),
         concentrating: readConcentration(actor),
         canEditConcentration: canEdit,
-        // Statuses and quick effects; anyone may change them (the GM relays for non-owners).
         effects: effectChips(actor.effects?.contents ?? actor.effects ?? [], MODULE_ID),
         hasDesire: Boolean(desire),
         desire: desire?.text ?? "",
@@ -216,10 +186,6 @@ export function buildCharacterCard(slot, actor, user) {
     return card;
 }
 
-/**
- * The squad's credits: the sum of the credits on the sheets of the members this user can see
- * (Observer or higher), with each member's amount. Null when no card shows credits.
- */
 export function squadCredits(cards) {
     const members = (cards ?? []).filter(card => card.availability === "available" && card.credits !== null && card.credits !== undefined)
         .map(card => ({ uuid: card.uuid, name: card.name, credits: card.credits }));

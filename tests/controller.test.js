@@ -1,7 +1,3 @@
-/**
- * Controller lifecycle with stubbed Foundry globals: stale async mission renders (from a previous
- * Scene or a previously active squad) must never be rendered.
- */
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
 
@@ -12,13 +8,8 @@ const pending = [];
 let viewed = null;
 let DashboardController;
 
-/** World settings seen by the stubbed game.settings. */
 const world = { squads: { squads: [] }, activeSquadId: "" };
 
-/**
- * View a Scene whose active squad's default Current mission ledger is `ledgerUuid`. Each call makes a
- * different squad active (as when a GM switches squads or Scenes).
- */
 function makeScene(id, ledgerUuid) {
     const squadId = `squad-${id}`;
     world.squads = { squads: [{ id: squadId, name: `Squad ${id}`, party: [], ledgers: { objective: ledgerUuid } }] };
@@ -27,7 +18,6 @@ function makeScene(id, ledgerUuid) {
 }
 
 before(async () => {
-    // One Current mission ledger per Scene, each with a single entry page.
     const ledgers = [];
     for (const scene of ["A", "B"]) {
         const page = makePage({ name: `Summary ${scene}` });
@@ -93,7 +83,6 @@ before(async () => {
             ux: {
                 TextEditor: {
                     implementation: {
-                        // Enrichment resolves only when the test says so.
                         enrichHTML: content => new Promise(resolve => pending.push(() => resolve(content)))
                     }
                 }
@@ -104,7 +93,6 @@ before(async () => {
     const module = await import("../scripts/mission-dashboard/controller.js");
     DashboardController = module.DashboardController;
     const appModule = await import("../scripts/mission-dashboard/dashboard-app.js");
-    // Swap the real app for the fake one.
     Object.setPrototypeOf(appModule.MissionDashboardApp.prototype, FakeApp.prototype);
     appModule.MissionDashboardApp.prototype.render = FakeApp.prototype.render;
     appModule.MissionDashboardApp.prototype.close = FakeApp.prototype.close;
@@ -124,7 +112,6 @@ test("a slow render for Scene A is dropped after switching to Scene B", async ()
     controller.sync();
     await tick();
 
-    // One enrichment per Scene is waiting. Resolve B first, then the stale A enrichment.
     assert.equal(pending.length, 2);
     const [resolveA, resolveB] = pending.splice(0);
     resolveB();
@@ -163,7 +150,6 @@ test("a mission refresh queued during enrichment drops the in-flight result (e.g
     for (const resolve of pending.splice(0)) resolve();
     await tick();
 
-    // A second, slow build starts; while it is pending, a permission change queues a refresh.
     controller.refresh("mission");
     await new Promise(resolve => setTimeout(resolve, 40));
     assert.equal(pending.length, 1);

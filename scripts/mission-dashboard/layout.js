@@ -1,10 +1,3 @@
-/**
- * Measures the core Foundry UI (scene controls, scene navigation, player list, hotbar, sidebar)
- * and publishes the free space as CSS custom properties on the dashboard element.
- *
- * The dashboard is a viewport overlay: it never resizes the canvas or changes its coordinates.
- */
-
 const WATCHED_SELECTORS = [
     "#scene-controls",
     "#scene-navigation-active",
@@ -19,7 +12,6 @@ const WATCHED_SELECTORS = [
 
 const GAP = 12;
 
-/** Narrowest a mission tab may become, in CSS pixels. */
 export const MIN_COLUMN_WIDTH = 180;
 export const DEFAULT_COLUMNS = [1 / 2, 1 / 2];
 
@@ -29,11 +21,6 @@ function validColumns(fractions) {
         : DEFAULT_COLUMNS;
 }
 
-/**
- * Pixel widths of the mission tabs (Current mission, Key intel) for a bar of `total` pixels. Pure.
- * Every tab keeps at least `min` pixels; the rest is shared in proportion to the saved fractions.
- * Saved fractions of another length (the earlier three tabs) fall back to equal widths.
- */
 export function clampColumns(fractions, total, min = MIN_COLUMN_WIDTH) {
     const f = validColumns(fractions);
     const n = f.length;
@@ -48,10 +35,6 @@ export function clampColumns(fractions, total, min = MIN_COLUMN_WIDTH) {
     return excess.map(e => min + (excessSum ? (e / excessSum) * spare : spare / n));
 }
 
-/**
- * Move the divider between the two tabs to `x` pixels from the bar's left edge, keeping both at
- * least `min` wide. Returns new fractions. Pure.
- */
 export function moveDivider(fractions, x, total, min = MIN_COLUMN_WIDTH) {
     const [a, b] = clampColumns(fractions, total, min);
     const first = Math.min(Math.max(x, min), a + b - min);
@@ -69,25 +52,16 @@ function visibleRect(selector) {
     return rect;
 }
 
-/** Squad rail sizes: 1 smallest compact, 2 compact, 3 normal. */
 export const RAIL_LEVELS = [1, 2, 3];
-/** Mission panel sizes: 1 normal, 2 half the screen, 3 up to the top bar. */
 export const LEDGER_LEVELS = [1, 2, 3];
-/** Text sizes of the mission panels' content, relative to normal. */
 export const FONT_SCALES = [0.5, 0.75, 1, 1.25, 1.5];
 
-/** The text size closest to `value` (normal for anything unusable). Pure. */
 export function fontScale(value) {
     const number = Number(value);
     if (!Number.isFinite(number)) return 1;
     return FONT_SCALES.reduce((best, scale) => (Math.abs(scale - number) < Math.abs(best - number) ? scale : best), 1);
 }
 
-/**
- * The rail and panel levels actually used. Pure. `railLevel` 0 (or anything unknown) means auto:
- * compact on small screens or when the sidebar leaves little room, normal otherwise. A level above
- * the largest (the earlier horizontal rail, 4) is the normal rail.
- */
 export function effectiveLevels({ railLevel = 0, ledgerLevel = 1, autoCompact = false } = {}) {
     const largest = RAIL_LEVELS.at(-1);
     const rail = RAIL_LEVELS.includes(railLevel) ? railLevel : railLevel > largest ? largest : autoCompact ? 2 : 3;
@@ -95,21 +69,16 @@ export function effectiveLevels({ railLevel = 0, ledgerLevel = 1, autoCompact = 
     return { rail, ledger };
 }
 
-/**
- * Pure sizing rules. `ui` holds measured rects (or null) and the viewport size.
- * @returns {object} CSS pixel values and layout mode
- */
 export function computeLayout({ width, height, controls, navActive, navExpand, players, destiny, hotbar, sidebar, toolbar }, { railLevel = 0, ledgerLevel = 1, missionCollapsed = false, framed = true, columns = DEFAULT_COLUMNS } = {}) {
     const left = Math.round((controls?.right ?? 0) + GAP);
     const top = Math.round(Math.max(GAP, (navActive?.bottom ?? 0) + 8));
-    // The SWFFG destiny tracker is a movable window; it only constrains the rail while docked low.
+    // starwarsffg's destiny tracker is a movable window: it only limits the rail while docked low.
     const destinyTop = destiny && destiny.top >= height * 0.6 ? destiny.top : height;
     const bottomLeftTop = Math.min(players?.top ?? height, destinyTop);
     const railBottom = Math.round(Math.max(GAP, height - bottomLeftTop + 8));
     const right = Math.round(sidebar ? Math.max(GAP, width - sidebar.left + GAP) : GAP);
     const bottom = Math.round(hotbar ? Math.max(GAP, height - hotbar.top + 8) : GAP);
 
-    // Hidden mode leaves only a restore button: put it at the top, clear of the scene list.
     const toggleLeft = Math.round(Math.max(controls?.right ?? 0, navActive?.right ?? 0, navExpand?.right ?? 0) + GAP);
     const toggleTop = Math.round(controls?.top ?? navActive?.top ?? GAP);
 
@@ -117,36 +86,27 @@ export function computeLayout({ width, height, controls, navActive, navExpand, p
     const levels = effectiveLevels({ railLevel, ledgerLevel, autoCompact });
     const compact = levels.rail <= 2;
 
-    // Wide enough that character art is a real feature of the frame, not a thumbnail.
     const normalWidth = width >= 2200 ? 480 : width >= 1600 ? 420 : 340;
     const compactWidth = Math.min(normalWidth, 280);
     const railWidth = { 1: Math.round(compactWidth * 2 / 3), 2: compactWidth }[levels.rail] ?? normalWidth;
 
     const normalHeight = height >= 1300 ? 260 : height >= 1000 ? 220 : 180;
-    // Level 2 reaches the middle of the screen, level 3 the top bar.
     const ledgerHeight = {
         1: normalHeight,
         2: Math.max(normalHeight, Math.round(height / 2 - bottom)),
-        // A tab height below the toolbar: room for the size arrows that sit on the panels' top edge.
         3: Math.max(normalHeight, height - bottom - Math.max(top, toolbar ? Math.round(toolbar.bottom + toolbar.height + 8) : 0))
     }[levels.ledger];
     const missionHeight = missionCollapsed ? 34 : ledgerHeight;
 
-    // Framed: the squad column runs down to the story point bar in the bottom-left corner (or, with
-    // nothing docked there, to where the mission tabs begin).
     const railEnd = framed
         ? (destiny && destiny.top >= height * 0.6 ? railBottom : Math.max(railBottom, bottom + missionHeight))
         : railBottom;
 
-    // The mission bar: one strip split into two resizable tabs.
     const barLeft = left + railWidth + GAP + (framed ? GAP : 0);
     const barRight = width - (framed ? Math.max(GAP, right) : right);
     const barWidth = Math.max(0, barRight - barLeft);
-    // The second tab takes whatever rounding leaves, so the two always add up to the bar width.
     const [col1] = clampColumns(columns, barWidth).map(Math.round);
 
-    // Where toolbar windows go (scene-space.js): the space of the normal layout (normal rail, level
-    // 1 panels), so expanding the rail or the panels never moves or shrinks them.
     const spaceLeft = left + railWidth + GAP;
     const spaceBottom = bottom + (missionCollapsed ? 34 : normalHeight) + GAP;
 
@@ -182,12 +142,7 @@ export function measureUI() {
         controls: visibleRect("#scene-controls"),
         navActive: visibleRect("#scene-navigation-active"),
         navExpand: visibleRect("#scene-navigation-expand"),
-        // Only the always-visible part of the player list: expanding it (the inactive players above)
-        // floats over the rail instead of pushing the frame up.
-        // The player list is a drop-down from the toolbar's Players button: it takes no room.
         players: document.body.classList.contains("aztb-players-managed") ? null : visibleRect("#players-active") ?? visibleRect("#players"),
-        // The addon's story point bar (bottom-left, where the player list was), or the system's
-        // destiny tracker when the bar is off.
         destiny: visibleRect("#azecraft-story-points") ?? visibleRect("#destiny-tracker"),
         hotbar: visibleRect("#hotbar"),
         sidebar: visibleRect("#sidebar"),
@@ -195,11 +150,7 @@ export function measureUI() {
     };
 }
 
-/**
- * Keeps CSS variables in sync with the core UI. One instance per mounted dashboard.
- */
 export class LayoutWatcher {
-    /** The most recent layout result (used by divider dragging). */
     last = null;
     #element;
     #getOptions;
@@ -227,7 +178,6 @@ export class LayoutWatcher {
             this.#hookIds.push([hook, Hooks.on(hook, () => this.schedule())]);
         }
 
-        // The sidebar animates its collapse; measure again once transitions finish.
         document.querySelector("#sidebar")?.addEventListener("transitionend", this.#onResize);
         this.apply();
     }
@@ -266,15 +216,10 @@ export class LayoutWatcher {
         this.#element.classList.toggle("azd--compact", compact);
         for (const level of RAIL_LEVELS) this.#element.classList.toggle(`azd--rail-${level}`, railLevel === level);
         for (const level of LEDGER_LEVELS) this.#element.classList.toggle(`azd--ledger-${level}`, ledgerLevel === level);
-        // The story point bar fits itself into the corner left under the rail.
         document.dispatchEvent(new CustomEvent("azecraft:layout"));
     }
 }
 
-/**
- * The map "window" left free by the dashboard frame, in screen pixels. Pure.
- * @returns {{left: number, top: number, right: number, bottom: number}}
- */
 export function frameWindow(ui, options = {}) {
     const { values } = computeLayout(ui, options);
     const px = name => Number.parseFloat(values[name]);
@@ -284,10 +229,6 @@ export function frameWindow(ui, options = {}) {
     return { left, top: 0, right, bottom };
 }
 
-/**
- * Pan and zoom this client's canvas so the whole Scene (its background area) fits inside the
- * frame window. Only ever called explicitly or once when a Scene opens; never continuously.
- */
 export async function fitSceneToFrame(options = {}) {
     const rect = canvas?.dimensions?.sceneRect;
     if (!canvas?.ready || !rect) return;

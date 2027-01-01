@@ -49,7 +49,6 @@ test("values above threshold stay accurate while the bar clamps", () => {
     assert.equal(card.wounds.valueLabel, "15");
     assert.equal(card.wounds.percent, 100);
     assert.equal(card.wounds.overThreshold, true);
-    // Equal to threshold is not "over": no rules status is invented from >=.
     assert.equal(card.strain.overThreshold, false);
 });
 
@@ -118,13 +117,11 @@ test("Desire comes from the sheet's Genesys motivation field", () => {
     assert.equal(card.desire, "Fly something & crash it.\n\nThen a cocktail.");
     assert.equal(card.desireRich, false);
 
-    // A character whose sheet Desire was never filled in has no motivation data yet: still editable.
     const blank = buildCharacterCard(slot, makeActor(), gm);
     assert.equal(blank.hasDesire, true);
     assert.equal(blank.desire, "");
     assert.equal(blank.canEditDesire, true);
 
-    // Actor types whose sheet has no Motivations (e.g. vehicles) get no Desire section.
     const vehicle = { ...makeActor(), type: "vehicle" };
     assert.equal(buildCharacterCard(slot, vehicle, gm).hasDesire, false);
     assert.equal(buildCharacterCard(slot, vehicle, gm).canEditDesire, false);
@@ -134,7 +131,6 @@ test("plain-text Desire edits round-trip through the sheet's HTML safely", () =>
     const html = textToHtml("Fly <fast> & loud\nno brakes\n\n\n\nSecond");
     assert.equal(html, "<p>Fly &lt;fast&gt; &amp; loud<br>no brakes</p><p>Second</p>");
     assert.equal(htmlToText(html), "Fly <fast> & loud\nno brakes\n\nSecond");
-    // Indentation from formatted HTML (or from an earlier draft) is not part of the text.
     assert.equal(htmlToText("<p>One!</p>\n        <p>  Two\n        lines</p>"), "One!\n\nTwo\nlines");
     assert.equal(hasRichFormatting(html), false);
     assert.equal(hasRichFormatting("<p><strong>bold</strong></p>"), true);

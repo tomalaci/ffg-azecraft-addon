@@ -1,9 +1,3 @@
-/**
- * "Reduce visual effects" (per-player setting): turns off the addon's animations, glows, blurs and
- * angled corners for weaker machines, via the body class `azecraft-lite` (styles/perf.css).
- * Animations are also off whenever the operating system asks for reduced motion.
- */
-
 const MODULE_ID = "ffg-azecraft-addon";
 const SETTING = "reduceEffects";
 

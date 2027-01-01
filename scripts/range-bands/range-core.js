@@ -1,8 +1,3 @@
-/**
- * Range bands: pure logic (configuration, radii, which band a grid cell is in). No Foundry globals,
- * so it is unit tested (tests/range-bands.test.js).
- */
-
 export const MODULE_ID = "ffg-azecraft-addon";
 export const SETTINGS = {
     enabled: "rangeBandsEnabled",
@@ -16,10 +11,6 @@ export const SHADING = {
 };
 export const MAX_BANDS = 8;
 
-/**
- * Genesys bands on a 1.5 m (5 ft) square grid, counted in squares from the token's edge (see
- * docs/range-bands.md for why these numbers).
- */
 export const DEFAULT_CONFIG = Object.freeze({
     unit: "squares",
     lineWidth: 3,
@@ -41,7 +32,6 @@ const clamp = (value, min, max, fallback) => {
     return Number.isFinite(number) ? Math.min(Math.max(number, min), max) : fallback;
 };
 
-/** A stored or submitted configuration, cleaned up: valid bands only, nearest first. */
 export function normalizeConfig(raw = {}) {
     const d = DEFAULT_CONFIG;
     const bands = Array.isArray(raw.bands) ? raw.bands : d.bands;
@@ -63,10 +53,6 @@ export function normalizeConfig(raw = {}) {
     };
 }
 
-/**
- * The flat form data of the configuration window ("bands.0.label": ...) as a configuration, bands
- * in form order and not yet cleaned up (so a new, empty row survives a re-render).
- */
 export function configFromForm(data) {
     const config = { bands: [] };
     for (const [key, value] of Object.entries(data)) {
@@ -78,25 +64,21 @@ export function configFromForm(data) {
     return config;
 }
 
-/** Pixels per configured distance unit: a grid square, or one scene unit (ft, m). */
 export function pixelsPerUnit(unit, gridSize, gridDistance) {
     return unit === "scene" ? gridSize / (gridDistance || 1) : gridSize;
 }
 
-/** Ring radii in pixels from the token's centre: its half size plus each band's distance. */
 export function bandRadii(config, { gridSize, gridDistance, base = 0 }) {
     const scale = pixelsPerUnit(config.unit, gridSize, gridDistance);
     return config.bands.map(band => base + band.distance * scale);
 }
 
-/** A band's distance in the scene's units, for its label ("30 ft"). */
 export function sceneDistance(config, distance, gridDistance, units = "") {
     const value = config.unit === "scene" ? distance : distance * gridDistance;
     const rounded = Math.round(value * 10) / 10;
     return units ? `${rounded} ${units}` : `${rounded}`;
 }
 
-/** "#rrggbb" as a number for PIXI. */
 export function colorNumber(hex) {
     return HEX.test(hex) ? parseInt(hex.slice(1), 16) : 0xffffff;
 }
@@ -119,7 +101,6 @@ function insidePolygon(p, vertices) {
     return inside;
 }
 
-/** Shortest distance from a point to a polygon (0 when the point is inside it). */
 export function polygonDistance(point, vertices) {
     if (insidePolygon(point, vertices)) return 0;
     let nearest = Infinity;
@@ -129,10 +110,6 @@ export function polygonDistance(point, vertices) {
     return nearest;
 }
 
-/**
- * The band a grid cell is shaded with, or -1. "full": the nearest ring the whole cell fits in;
- * "partial": the nearest ring that reaches into the cell.
- */
 export function cellBand(vertices, center, radii, mode) {
     if (mode === "full") {
         const far = Math.max(...vertices.map(v => Math.hypot(v.x - center.x, v.y - center.y)));

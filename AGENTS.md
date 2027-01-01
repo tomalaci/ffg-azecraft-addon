@@ -22,6 +22,18 @@
 - When making changes, inspect the relevant system templates, sheet data flow, and text enrichment/rendering behavior first.
   - Note that some templates are available locally that are slightly modified, meant to replace original ones.
 
+## Comments
+
+- The code is the documentation: write no comment unless it is absolutely required. If code needs explaining, rename,
+  extract a function or add a test instead. No file headers, section banners, narration or JSDoc that repeats a signature.
+- A comment is allowed only for what the code cannot show:
+  - a constraint from outside: how Foundry, the Star Wars FFG system, the browser or other tools behave;
+  - a subtle bug fix that a later reader would undo by "simplifying" it, when no test can guard it;
+  - a security or ordering rule nothing else enforces (who may be trusted in a socket message, what must be saved first);
+  - license and attribution notices, and directives for tools (ESLint also needs a comment in an empty `catch`).
+- Keep it to a line or two saying why, not what. When you change code next to a comment, update or delete the comment.
+- How features work belongs in `docs/`.
+
 ## Git Workflow
 
 - Commit directly to `main`; no feature branches or pull requests are needed.

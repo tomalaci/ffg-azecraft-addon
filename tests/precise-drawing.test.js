@@ -7,14 +7,11 @@ import {
 } from "../scripts/precise-drawing/drawing-core.js";
 
 test("sampling interval gives two points per target distance, within bounds", () => {
-    // 1 px/ms with a 50 px target: a point every 25 ms.
     assert.equal(samplingInterval(1, 50), 25);
     assert.equal(samplingInterval(0.5, 50), 50);
-    // Very slow (or still): Foundry's own slowest rate.
     assert.equal(samplingInterval(0.01, 50), MAX_SAMPLE_MS);
     assert.equal(samplingInterval(0, 50), MAX_SAMPLE_MS);
     assert.equal(samplingInterval(Number.NaN, 50), MAX_SAMPLE_MS);
-    // Very fast: never more often than the minimum.
     assert.equal(samplingInterval(100, 50), MIN_SAMPLE_MS);
     assert.equal(samplingInterval(Infinity, 50), MIN_SAMPLE_MS);
 });
@@ -30,9 +27,7 @@ test("a stroke starts at the fastest sampling, then follows the speed", () => {
     const sampler = new StrokeSampler();
     assert.equal(sampler.interval(50), MIN_SAMPLE_MS);
     assert.equal(sampler.add(0, 0, 0, 50), MIN_SAMPLE_MS);
-    // 20 px in 20 ms = 1 px/ms -> 25 ms.
     assert.equal(sampler.add(20, 0, 20, 50), 25);
-    // Too soon after the last sample: not recorded.
     sampler.add(1000, 0, 20 + MIN_SAMPLE_GAP_MS - 1, 50);
     assert.equal(sampler.samples.length, 2);
     sampler.reset();
@@ -41,7 +36,6 @@ test("a stroke starts at the fastest sampling, then follows the speed", () => {
 
 test("the sampler keeps positions and times together when it trims old samples", () => {
     const sampler = new StrokeSampler();
-    // A slow start (0.1 px/ms), then a long fast part (2 px/ms): only the recent speed counts.
     for (let i = 0; i < 5; i++) sampler.add(i, 0, i * 10, 50);
     for (let i = 1; i <= SAMPLE_BUFFER * 2; i++) sampler.add(4 + i * 20, 0, 40 + i * 10, 50);
     assert.equal(sampler.samples.length, SAMPLE_BUFFER);
@@ -60,7 +54,6 @@ test("full channels of half-transparent colours are lowered one step", () => {
     assert.equal(softenFullChannels(0xff00ff, 0.5), 0xfe00fe);
     assert.equal(softenFullChannels(0xffffff, 0.2), 0xfefefe);
     assert.equal(softenFullChannels(0x12fe34, 0.5), 0x12fe34);
-    // Opaque or invisible: unchanged.
     assert.equal(softenFullChannels(0xff00ff, 1), 0xff00ff);
     assert.equal(softenFullChannels(0xff00ff, 0), 0xff00ff);
 });

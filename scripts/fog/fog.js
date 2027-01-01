@@ -1,13 +1,4 @@
-/**
- * Manual fog of war (GM-drawn), a port of Simple Fog 1.4.4 (MIT, see LICENSE in this folder) with
- * fixes and tools from Simple Fog 1.5 that work on Foundry V13. See docs/fog.md.
- *
- * It uses only this module's ids (layer `canvas.azecraftFog`, control `azecraft-fog`, scene flags
- * `flags.ffg-azecraft-addon.fog`, settings `fog*`), so it runs next to the Simple Fog module during
- * the switch-over: both have their own fog, controls and settings. While Simple Fog is active, new
- * scenes do not get this fog switched on. (Simple Fog 1.4.4's own Ctrl+S never fires on V13: it is
- * registered as "S" instead of "KeyS".)
- */
+/* Ported from Simple Fog 1.4.4 (MIT, see LICENSE), with fixes and tools from Simple Fog 1.5. */
 
 import FogLayer, { LAYER, TOOLS } from "./fog-layer.js";
 import { BRUSH_TEMPLATE } from "./brush-controls.js";
@@ -178,8 +169,7 @@ function sceneControls(controls) {
     const tool = fog?.activeTool;
     const shapeTool = ["box", "ellipse", "polygon"].includes(tool);
     let order = 0;
-    // Drawing tools always stay listed: Foundry remembers the last one picked and breaks (errors,
-    // stuck controls) if it disappears. Toggles and buttons only show while the fog is on.
+    // Foundry remembers the last picked tool and breaks if it is no longer visible, so drawing tools always are.
     const entry = (name, data) => ({ name, order: order++, visible: TOOLS.includes(name) || on, ...data });
 
     controls[CONTROL] = {
@@ -194,13 +184,11 @@ function sceneControls(controls) {
         onToolChange: (event, changed) => {
             if (!TOOLS.includes(changed.name) || changed.name === layer()?.activeTool) return;
             layer()?._changeTool(changed.name);
-            // Expand (room) and Snap (shapes) depend on the tool.
             ui.controls.render({ reset: true });
         },
         activeTool: on && TOOLS.includes(tool) ? tool : "brush",
         tools: {
             toggle: entry("toggle", { title: "Manual fog on or off for this scene", icon: "fa-solid fa-eye", visible: true, toggle: true, active: on, onChange: () => toggleFog() }),
-            // Always shown: Foundry needs a visible selected tool, also while the fog is off.
             brush: entry("brush", { title: "Brush", icon: "fa-solid fa-paint-brush" }),
             grid: entry("grid", {
                 title: canvas.grid?.isGridless ? "Grid cells (this scene has no grid)" : "Grid cells",
@@ -233,7 +221,6 @@ function sceneControls(controls) {
     };
 }
 
-/** While a GM has a player's token selected, show the fog the way players see it. */
 function previewPlayerView() {
     const fog = layer();
     if (!fog?.visible || !fog.fogColorLayer || !game.user.isGM || !game.settings.get(MODULE_ID, SETTINGS.previewPlayerView)) return;
@@ -243,11 +230,6 @@ function previewPlayerView() {
     fog.setFogImageOverlayAlpha(fog.getSetting(asPlayer ? "fogImageOverlayPlayerAlpha" : "fogImageOverlayGMAlpha") / 100, true);
 }
 
-/**
- * New blank scenes start without Foundry's own fog of war (Token Vision and Fog Exploration off),
- * unless the setting says otherwise. Duplicated and imported scenes carry their own values and keep
- * them.
- */
 function initNewSceneVision() {
     game.settings.register(MODULE_ID, SETTINGS.newSceneVision, {
         name: "New scenes: Foundry vision and fog",
@@ -292,7 +274,6 @@ export function initFog() {
             ?? game.settings.get(MODULE_ID, SETTINGS.config).fogImageOverlayFilePath;
         if (overlay) canvas.loadTexturesOptions.additionalSources.push(overlay);
     });
-    // Only the GM who made the scene writes the flag (players cannot, and one write is enough).
     Hooks.on("createScene", (scene, options, userId) => {
         if (userId !== game.user.id || simpleFogActive() || !game.settings.get(MODULE_ID, SETTINGS.autoEnable)) return;
         scene.setFlag(MODULE_ID, `${FLAG}.visible`, true);

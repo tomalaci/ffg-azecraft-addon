@@ -1,10 +1,3 @@
-/**
- * The frameless, viewport-fixed mission dashboard HUD.
- *
- * It renders a view model prepared by the controller; all async resolution happens there so a
- * slow render can never insert another Scene's content. Parts are re-rendered individually.
- */
-
 import { DESIRE_MAX_LENGTH, MISSION_PANELS, MODULE_ID, PLACEHOLDER_ART, SETTINGS, TEMPLATE_ROOT } from "./constants.js";
 import { displaySrc } from "../thumbnails/thumbnails.js";
 import { readSquads, setActiveSquad, setSquadDefaultLedger } from "./squads.js";
@@ -18,21 +11,17 @@ import { EffectPickerApp, readConditions, runConditionOp, runEffectOp } from "..
 
 const ART_VIEW_KEY = `${MODULE_ID}.artView`;
 const DRAG_THRESHOLD = 4;
-/** How long a portrait click waits for a second click before showing the art instead of the sheet. */
 const DOUBLE_CLICK_DELAY = 250;
 const ZOOM_BUTTON_STEP = 0.25;
 const ZOOM_WHEEL_STEP = 0.1;
-/** Rows of squad effect chips before the rest go into the "N+ Effects" menu. */
 const SQUAD_ROWS = 3;
 
-// Pan-only positions from an earlier build were made without zoom; drop them once.
 try {
     localStorage.removeItem(`${MODULE_ID}.artPan`);
 } catch {
-    // Storage unavailable.
+    // localStorage throws when the browser blocks site data.
 }
 
-/** Saved art views per Actor, in this browser only: {uuid: {src, x, y, z}}. */
 function readArtViews() {
     try {
         return JSON.parse(localStorage.getItem(ART_VIEW_KEY) ?? "{}") ?? {};
@@ -41,7 +30,6 @@ function readArtViews() {
     }
 }
 
-/** Drop saved views whose image has changed since they were made. */
 function forgetStaleArtViews(currentArt) {
     try {
         const views = readArtViews();
@@ -50,7 +38,7 @@ function forgetStaleArtViews(currentArt) {
         for (const uuid of stale) delete views[uuid];
         localStorage.setItem(ART_VIEW_KEY, JSON.stringify(views));
     } catch {
-        // Storage unavailable: nothing to clean up.
+        // localStorage throws when the browser blocks site data.
     }
 }
 
@@ -60,11 +48,10 @@ function saveArtView(uuid, src, view) {
         views[uuid] = { src, ...normalizeArtView(view) };
         localStorage.setItem(ART_VIEW_KEY, JSON.stringify(views));
     } catch {
-        // Storage can be unavailable (private mode); the view still applies for this session.
+        // localStorage throws when the browser blocks site data.
     }
 }
 
-/** The view currently applied to an art image (from its CSS variables). */
 function currentArtView(img) {
     const read = name => Number.parseFloat(img.style.getPropertyValue(name));
     return normalizeArtView({ x: read("--azd-art-x"), y: read("--azd-art-y"), z: read("--azd-art-z") });
@@ -83,13 +70,10 @@ export class MissionDashboardApp extends HandlebarsApplicationMixin(ApplicationV
         this.controller = controller;
     }
 
-    /** Desire drafts keyed by Actor UUID: {text, original}. Survive re-renders and remote updates. */
     drafts = new Map();
 
-    /** Cards expanded by this client while in compact mode. */
     expanded = new Set();
 
-    /** @type {LayoutWatcher|null} */
     #layout = null;
 
     static DEFAULT_OPTIONS = {
@@ -134,40 +118,27 @@ export class MissionDashboardApp extends HandlebarsApplicationMixin(ApplicationV
     };
 
     static PARTS = {
-        // Rendered first so it sits behind the panels.
+        // Foundry appends parts in this order, so it is also their stacking order.
         frame: { template: `${TEMPLATE_ROOT}/frame.hbs` },
         header: { template: `${TEMPLATE_ROOT}/header.hbs` },
         rail: { template: `${TEMPLATE_ROOT}/rail.hbs`, scrollable: [".azd-rail-cards"] },
         mission: { template: `${TEMPLATE_ROOT}/mission.hbs`, scrollable: [".azd-objective-body"] },
         intel: { template: `${TEMPLATE_ROOT}/intel.hbs`, scrollable: [".azd-intel-scroll"] },
-        // Last, so the resize handles sit above the tabs they separate.
         dividers: { template: `${TEMPLATE_ROOT}/dividers.hbs` }
     };
 
-    /** Column fractions while a divider is being dragged (not yet saved). */
     #dragColumns = null;
 
-    /* -------------------------------------------- */
-    /*  Rendering                                   */
-    /* -------------------------------------------- */
-
     _insertElement(element) {
-        // Inside #interface, below the core UI columns (z-index 30) but above the canvas.
         const existing = document.getElementById(element.id);
         if (existing) existing.replaceWith(element);
         else document.getElementById("interface").prepend(element);
     }
 
-    /** Each card's HTML as last rendered, by slot id (to keep unchanged cards on a re-render). */
     #cardHTML = new Map();
 
-    /**
-     * Re-rendering the rail patches it instead of replacing it: only the cards whose HTML changed are
-     * swapped, so the rail's animated edges, its scroll position and the other cards stay as they are
-     * (a whole new rail restarted the edge animations and redrew every portrait: a visible flicker
-     * on every equip, sheet edit or effect). Listeners are delegated on the root, so swapped cards
-     * need no wiring.
-     */
+    // Foundry replaces the whole part, which restarts the rail's CSS animations and redraws every portrait
+    // (a visible flicker), so only the cards whose HTML changed are swapped.
     _replaceHTML(result, content, options) {
         const fresh = result.rail;
         const prior = fresh ? content.querySelector('[data-application-part="rail"]') : null;
@@ -184,7 +155,6 @@ export class MissionDashboardApp extends HandlebarsApplicationMixin(ApplicationV
         this.#cardHTML = new Map([...rail.querySelectorAll(".azd-rail-cards > .azd-card")].map(card => [card.dataset.slotId, card.outerHTML]));
     }
 
-    /** @returns {boolean} whether the rail was patched in place */
     #patchRail(prior, fresh) {
         const oldList = prior.querySelector(".azd-rail-cards");
         const newList = fresh.querySelector(".azd-rail-cards");
@@ -201,7 +171,6 @@ export class MissionDashboardApp extends HandlebarsApplicationMixin(ApplicationV
                 MissionDashboardApp.#swapKeepingFocus(oldCards[i], card);
             });
         } else {
-            // Cards added, removed or reordered: new list, same rail (edges and scroll position kept).
             const scroll = oldList.scrollTop;
             MissionDashboardApp.#swapKeepingFocus(oldList, newList);
             newList.scrollTop = scroll;
@@ -210,10 +179,6 @@ export class MissionDashboardApp extends HandlebarsApplicationMixin(ApplicationV
         return true;
     }
 
-    /**
-     * Replace an element, giving focus and caret back to the field being typed in (e.g. a Desire
-     * draft while someone else's change refreshes the rail), as Foundry does for a replaced part.
-     */
     static #swapKeepingFocus(oldElement, newElement) {
         const focus = document.activeElement;
         const typing = focus?.id && oldElement.contains(focus) ? focus : null;
@@ -226,7 +191,6 @@ export class MissionDashboardApp extends HandlebarsApplicationMixin(ApplicationV
         if (selection && "setSelectionRange" in field) field.setSelectionRange(...selection);
     }
 
-    /** Move a card's already loaded images into its replacement when they show the same picture. */
     static #keepImages(oldCard, newCard) {
         const loaded = [...oldCard.querySelectorAll("img")];
         for (const img of newCard.querySelectorAll("img")) {
@@ -241,12 +205,10 @@ export class MissionDashboardApp extends HandlebarsApplicationMixin(ApplicationV
     async _prepareContext() {
         const view = this.controller.view;
         const prefs = this.controller.preferences();
-        // Invalidate pans made for a previous image, then read what is left.
         forgetStaleArtViews(Object.fromEntries((view?.cards ?? []).filter(c => c.uuid && c.art).map(c => [c.uuid, c.art])));
         const artViews = readArtViews();
         const cards = (view?.cards ?? []).map(card => {
             const draft = card.uuid ? this.drafts.get(card.uuid) : null;
-            // A saved view only applies to the image it was made for.
             const saved = card.uuid ? artViews[card.uuid] : null;
             const artStyle = artViewStyle(saved && saved.src === card.art ? saved : DEFAULT_ART_VIEW);
 
@@ -254,7 +216,6 @@ export class MissionDashboardApp extends HandlebarsApplicationMixin(ApplicationV
                 ...card,
                 expanded: this.expanded.has(card.slotId),
                 artStyle,
-                // Show the lightweight copy of large art; the original stays in data-art-src.
                 displayArt: card.art ? displaySrc(card.art) : card.art,
                 displayPortrait: card.portrait ? displaySrc(card.portrait) : card.portrait,
                 editing: Boolean(draft),
@@ -305,8 +266,6 @@ export class MissionDashboardApp extends HandlebarsApplicationMixin(ApplicationV
     async _onFirstRender(context, options) {
         await super._onFirstRender(context, options);
 
-        // Delegated listeners on the persistent root survive part re-renders.
-        // Ledger switcher (a local choice, like paging) and the GM's active-squad selector.
         this.element.addEventListener("change", event => {
             const select = event.target.closest("select[data-ledger-panel]");
             if (select) return this.controller.showLedger(select.dataset.ledgerPanel, select.value);
@@ -337,7 +296,6 @@ export class MissionDashboardApp extends HandlebarsApplicationMixin(ApplicationV
             }
         });
 
-        // Broken art paths fall back to the portrait, then to the placeholder.
         this.element.addEventListener("error", event => {
             const img = event.target;
             if (!(img instanceof HTMLImageElement) || !img.dataset.fallback) return;
@@ -357,14 +315,11 @@ export class MissionDashboardApp extends HandlebarsApplicationMixin(ApplicationV
             if (art) return this.#panArt(event, art);
         });
 
-        // Portraits: a click shows the art, a double click opens the sheet. (Card art clicks come
-        // from #panArt, which tells a click from a pan.)
         this.element.addEventListener("click", event => {
             const img = event.target.closest(".azd-person-img");
             if (img) this.#portraitClick(img);
         });
 
-        // Shift + wheel over card art zooms it; a plain wheel still scrolls the squad column.
         this.element.addEventListener("wheel", event => {
             if (!event.shiftKey) return;
             const img = event.target.closest(".azd-card-art")?.querySelector("img");
@@ -380,7 +335,7 @@ export class MissionDashboardApp extends HandlebarsApplicationMixin(ApplicationV
             if (portrait) this.#portraitDoubleClick(portrait);
         });
 
-        // Rail fade edges follow the scroll position (scroll events do not bubble: capture them).
+        // Scroll events do not bubble, so capture them.
         this.element.addEventListener("scroll", event => {
             if (event.target.classList?.contains("azd-rail-cards")) this.#updateRailEdges();
         }, true);
@@ -396,7 +351,6 @@ export class MissionDashboardApp extends HandlebarsApplicationMixin(ApplicationV
         this.#updateSizeControls();
     };
 
-    /** The size arrows: pips show the level, an arrow at the end of its range is disabled. */
     #updateSizeControls() {
         const layout = this.#layout?.last;
         if (!layout || !this.element) return;
@@ -415,14 +369,8 @@ export class MissionDashboardApp extends HandlebarsApplicationMixin(ApplicationV
         set(".azd-font-size", FONT_SCALES.indexOf(fontScale(this.controller.preferences().ledgerFont)), 0, FONT_SCALES.length - 1);
     }
 
-    /** Squad effects menu ("N+ Effects") open: kept across header re-renders. */
     #squadMoreOpen = false;
 
-    /**
-     * Fit the squad effect chips into at most SQUAD_ROWS rows: when they need more, the last place
-     * goes to an "N+ Effects" button listing the rest. Then the header's height (which places the
-     * portrait rail) follows its content.
-     */
     #updateSquadChips() {
         const root = this.element;
         const header = root?.querySelector(".azd-header");
@@ -450,10 +398,7 @@ export class MissionDashboardApp extends HandlebarsApplicationMixin(ApplicationV
         this.#placeSquadMenu();
     }
 
-    /**
-     * The open "N+ Effects" menu: copies of the chips that did not fit, floating on the dashboard
-     * root under its button (the header's clipped corners would cut it off inside the header).
-     */
+    // The header's clip-path would cut the menu off, so it floats on the dashboard root.
     #placeSquadMenu() {
         const root = this.element;
         root.querySelector(":scope > .azd-squad-more-menu")?.remove();
@@ -472,7 +417,6 @@ export class MissionDashboardApp extends HandlebarsApplicationMixin(ApplicationV
         root.append(menu);
     }
 
-    /** A click outside the "N+ Effects" menu closes it. */
     #onPointerOutside = event => {
         if (!this.#squadMoreOpen || event.target.closest?.("[data-squad-more], .azd-squad-more-menu")) return;
         this.#squadMoreOpen = false;
@@ -484,7 +428,6 @@ export class MissionDashboardApp extends HandlebarsApplicationMixin(ApplicationV
         this.#updateSquadChips();
     }
 
-    /** Show the rail's top / bottom fade only where cards are scrolled out of view. */
     #updateRailEdges() {
         const rail = this.element?.querySelector(".azd-rail");
         const cards = rail?.querySelector(".azd-rail-cards");
@@ -520,10 +463,6 @@ export class MissionDashboardApp extends HandlebarsApplicationMixin(ApplicationV
         super._onClose(options);
     }
 
-    /* -------------------------------------------- */
-    /*  Actions                                     */
-    /* -------------------------------------------- */
-
     static #resolve(uuid) {
         try {
             return uuid ? foundry.utils.fromUuidSync(uuid, { strict: false }) : null;
@@ -538,14 +477,11 @@ export class MissionDashboardApp extends HandlebarsApplicationMixin(ApplicationV
         actor.sheet?.render(true);
     }
 
-    /** Stop concentrating on a power (the flag the Biotics / Tech tabs set). */
-    /** The squad members shown as cards (Actors the user can see). */
     #squadActors() {
         return (this.controller.view?.cards ?? []).filter(card => card.uuid && card.effects)
             .map(card => fromUuidSync(card.uuid)).filter(Boolean);
     }
 
-    /** Every member of the active squad (from the squad setting), including ones this user cannot see. */
     #squadUuids() {
         const squad = readSquads().find(s => s.id === this.controller.view?.squad?.id);
         return [...new Set((squad?.party ?? []).map(slot => slot.actorUuid).filter(Boolean))];
@@ -612,7 +548,6 @@ export class MissionDashboardApp extends HandlebarsApplicationMixin(ApplicationV
         const card = this.controller.view?.cards.find(c => c.uuid === uuid);
         if (!card?.canEditDesire) return;
 
-        // The sheet's Desire is rich text; a plain-text edit here would drop its formatting.
         if (card.desireRich) {
             const choice = await DialogV2.wait({
                 window: { title: "Desire has formatting" },
@@ -660,23 +595,19 @@ export class MissionDashboardApp extends HandlebarsApplicationMixin(ApplicationV
         const actor = MissionDashboardApp.#resolve(uuid);
         if (!draft || !actor) return;
 
-        // UI visibility is not authorization: check again at the write boundary.
         if (!actor.canUserModify(game.user, "update")) {
             ui.notifications.error("You don't have permission to edit this character's Desire.");
             return;
         }
 
-        // Normalise through the same HTML round-trip the sheet field will go through.
         const normalize = raw => htmlToText(textToHtml(raw.trim().slice(0, DESIRE_MAX_LENGTH)));
         const text = normalize(draft.text);
 
         draft.saving = true;
 
         try {
-            // The Genesys Desire motivation on the sheet (Basic Information tab) is the one source of truth.
             await actor.update({ "system.motivation.desire": textToHtml(text) });
 
-            // Keep typing that happened while the save was in flight; it is now based on the saved text.
             draft.saving = false;
             if (normalize(draft.text) === text) this.drafts.delete(uuid);
             else draft.original = text;
@@ -752,7 +683,6 @@ export class MissionDashboardApp extends HandlebarsApplicationMixin(ApplicationV
         return key === "intel" ? view?.intel : view?.mission?.[key];
     }
 
-    /** Add the next entry to the ledger being viewed; it becomes the newest (default) entry. */
     static async #onNewEntry(event, target) {
         if (!game.user.isGM) return;
         const panel = MISSION_PANELS.find(p => p.key === target.dataset.panel);
@@ -775,7 +705,6 @@ export class MissionDashboardApp extends HandlebarsApplicationMixin(ApplicationV
         }
     }
 
-    /** Create a ledger for a tab in the module's Journal folder, optionally as this Scene's default. */
     static async #onNewLedger(event, target) {
         if (!game.user.isGM) return;
         const panel = MISSION_PANELS.find(p => p.key === target.dataset.panel);
@@ -844,11 +773,6 @@ export class MissionDashboardApp extends HandlebarsApplicationMixin(ApplicationV
         };
     }
 
-    /* -------------------------------------------- */
-    /*  Pointer interactions                        */
-    /* -------------------------------------------- */
-
-    /** Resize two neighbouring mission tabs; saved to this browser when released. */
     #dragDivider(event, divider) {
         const bar = this.#layout?.last?.bar;
         if (!bar?.width) return;
@@ -874,10 +798,6 @@ export class MissionDashboardApp extends HandlebarsApplicationMixin(ApplicationV
         divider.addEventListener("pointercancel", end, { once: true });
     }
 
-    /**
-     * Drag card art to pan it inside its fixed box; a click without dragging counts as a portrait click.
-     * The position is saved in this browser per Actor, together with the image it applies to.
-     */
     #panArt(event, img) {
         event.preventDefault();
         const uuid = img.closest("[data-uuid]")?.dataset.uuid;
@@ -917,7 +837,6 @@ export class MissionDashboardApp extends HandlebarsApplicationMixin(ApplicationV
 
     #portraitClickTimer = null;
 
-    /** A single portrait click shows the art, unless a second click (a double click) follows. */
     #portraitClick(img) {
         clearTimeout(this.#portraitClickTimer);
         this.#portraitClickTimer = setTimeout(() => {
@@ -933,9 +852,7 @@ export class MissionDashboardApp extends HandlebarsApplicationMixin(ApplicationV
         if (actor?.testUserPermission(game.user, "LIMITED")) actor.sheet?.render(true);
     }
 
-    /** Show the art the dashboard displays (full-body art or portrait) in Foundry's image viewer. */
     #showArt(img) {
-        // Always the original image, not the lightweight copy on the card.
         const src = img.dataset.artSrc || img.dataset.azecraftOriginalSrc || img.getAttribute("src");
         if (!src || src === PLACEHOLDER_ART) return;
         const actor = MissionDashboardApp.#resolve(img.closest("[data-uuid]")?.dataset.uuid);
@@ -947,7 +864,6 @@ export class MissionDashboardApp extends HandlebarsApplicationMixin(ApplicationV
         }).render({ force: true });
     }
 
-    /** Zoom card art by a step (0 resets to the default view); saved in this browser. */
     #zoomArt(img, step) {
         const uuid = img.closest("[data-uuid]")?.dataset.uuid;
         const view = step === 0 ? { ...DEFAULT_ART_VIEW } : zoomArtView(currentArtView(img), step);
@@ -960,7 +876,6 @@ export class MissionDashboardApp extends HandlebarsApplicationMixin(ApplicationV
         if (img) this.#zoomArt(img, Number(target.dataset.step) * ZOOM_BUTTON_STEP);
     }
 
-    /** Fit the Scene into the frame on this client (used when a Scene opens with "fit on open"). */
     fitScene() {
         return fitSceneToFrame(this.#layoutOptions());
     }
@@ -970,9 +885,6 @@ export class MissionDashboardApp extends HandlebarsApplicationMixin(ApplicationV
         this.controller.openConfig();
     }
 
-    /**
-     * Squad rail size, one level at a time: 1 smallest, 2 compact, 3 normal.
-     */
     static async #onStepRail(event, target) {
         const layout = this.#layout?.last;
         if (!layout) return;
@@ -981,10 +893,6 @@ export class MissionDashboardApp extends HandlebarsApplicationMixin(ApplicationV
         await game.settings.set(MODULE_ID, SETTINGS.railLevel, next);
     }
 
-    /**
-     * Mission panel size, one level at a time: 0 one collapsed bar, 1 normal, 2 half the screen, 3
-     * up to the top bar.
-     */
     static async #onStepLedger(event, target) {
         const layout = this.#layout?.last;
         if (!layout) return;
@@ -996,7 +904,6 @@ export class MissionDashboardApp extends HandlebarsApplicationMixin(ApplicationV
         if (prefs.missionCollapsed !== (next === 0)) await game.settings.set(MODULE_ID, SETTINGS.missionCollapsed, next === 0);
     }
 
-    /** Mission panel text size, one step at a time (50% to 150%). */
     static async #onStepFont(event, target) {
         const index = FONT_SCALES.indexOf(fontScale(this.controller.preferences().ledgerFont));
         const next = FONT_SCALES[Math.min(FONT_SCALES.length - 1, Math.max(0, index + Number(target.dataset.step)))];
@@ -1007,7 +914,6 @@ export class MissionDashboardApp extends HandlebarsApplicationMixin(ApplicationV
         this.controller.openTracker(target.dataset.kind);
     }
 
-    /** The squad's credits per member (from their sheets); a name opens the sheet. */
     static async #onShowCredits() {
         const credits = this.controller.view?.credits;
         if (!credits) return;
@@ -1028,7 +934,6 @@ export class MissionDashboardApp extends HandlebarsApplicationMixin(ApplicationV
         });
     }
 
-    /** GM: make another squad active for everyone, after a warning (it resets everyone's tabs). */
     async #changeActiveSquad(select) {
         const current = this.controller.view?.squad;
         const next = this.controller.view?.squads?.find(squad => squad.id === select.value);

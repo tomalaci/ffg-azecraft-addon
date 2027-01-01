@@ -1,11 +1,3 @@
-/**
- * Dashboard config shape shared by squads (members, People of Note, default ledgers): defaults,
- * normalization and validation. Plus the per-Scene options: whether the dashboard shows on a Scene
- * and whether it fits the Scene into the frame when opened.
- *
- * Reads normalize in memory only; nothing here writes unless a GM explicitly saves.
- */
-
 import {
     DEFAULT_SLOT_COUNT,
     FLAG_KEY,
@@ -34,7 +26,6 @@ function cleanId(value) {
     return typeof value === "string" && /^[\w-]{1,64}$/.test(value) ? value : null;
 }
 
-/** Deterministic slot ids for a never-saved config, so repeated reads agree without writing. */
 export function defaultParty(count = DEFAULT_SLOT_COUNT) {
     return Array.from({ length: count }, (_, index) => ({ id: `slot-${index + 1}`, actorUuid: null }));
 }
@@ -48,16 +39,11 @@ export function defaultDashboardConfig() {
         schemaVersion: SCHEMA_VERSION,
         enabled: false,
         party: defaultParty(),
-        // Default ledger (JournalEntry UUID) per tab; null means "the most recent ledger".
         ledgers: emptyLedgers(),
         people: []
     };
 }
 
-/**
- * Normalize raw flag data into the current schema without mutating the input.
- * @param {object|undefined} raw  scene.flags[MODULE_ID].dashboard
- */
 export function normalizeDashboardConfig(raw) {
     const config = defaultDashboardConfig();
 
@@ -110,7 +96,6 @@ export function normalizePerson(person, index = 0) {
     };
 }
 
-/** Whether the dashboard shows on a Scene: on every Scene unless hidden there, or only where enabled. */
 export function isShownOnScene(flag, showOnAllScenes) {
     return showOnAllScenes ? flag?.enabled !== false : flag?.enabled === true;
 }
@@ -119,7 +104,6 @@ function sceneFlag(scene) {
     return scene?.flags?.[MODULE_ID]?.[FLAG_KEY];
 }
 
-/** Per-Scene options: whether the dashboard shows there and whether the Scene fits into the frame on open. */
 export function readSceneOptions(scene) {
     return {
         shown: isShownOnScene(sceneFlag(scene), game.settings.get(MODULE_ID, SETTINGS.showOnAllScenes)),
@@ -131,7 +115,6 @@ export function isDashboardEnabled(scene) {
     return Boolean(scene) && readSceneOptions(scene).shown;
 }
 
-/** Every document UUID the config refers to, grouped by purpose, for hook relevance checks. */
 export function referencedUuids(config) {
     return {
         actors: new Set(config.party.map(slot => slot.actorUuid).filter(Boolean)),
@@ -140,10 +123,6 @@ export function referencedUuids(config) {
     };
 }
 
-/**
- * Validate a config before saving.
- * @returns {{errors: string[], warnings: string[]}}
- */
 export function validateDashboardConfig(config) {
     const errors = [];
     const warnings = [];
@@ -196,14 +175,9 @@ export function validateDashboardConfig(config) {
     return { errors, warnings };
 }
 
-/** Stable JSON used to detect whether the stored config changed while a form was open. */
 export function configFingerprint(config) {
     return JSON.stringify(normalizeDashboardConfig(config));
 }
-
-/* -------------------------------------------- */
-/*  Writes (Foundry runtime only)               */
-/* -------------------------------------------- */
 
 function assertGM() {
     if (!game.user?.isGM) {
@@ -211,10 +185,6 @@ function assertGM() {
     }
 }
 
-/**
- * Save a Scene's own dashboard options. Only this module's flag is written; the rest of the Scene is
- * untouched. Squad data from earlier builds (party, ledgers…) left in the flag is ignored.
- */
 export async function saveSceneOptions(scene, { shown, fitOnOpen = false }) {
     assertGM();
     const base = `flags.${MODULE_ID}.${FLAG_KEY}`;

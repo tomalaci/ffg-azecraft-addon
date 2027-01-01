@@ -1,17 +1,3 @@
-/**
- * Performance data for the UI Performance window (always on, lightweight).
- *
- * From the start of the session it records:
- * - frame timing (fps, slow frames, freezes) and the canvas renderer's fps;
- * - slow frames attributed to the script that caused them, by module/system (Chromium's
- *   Long Animation Frames API; Firefox has no equivalent, so there only frame timing applies);
- * - how long every application render and every hook takes;
- * - periodic snapshots (every N seconds, per-client setting) for the graphs;
- * - loaded assets: resource timing, images on the page and canvas textures, with sizes.
- * The cost is one requestAnimationFrame callback, a timestamp per hook call and render, and a
- * snapshot every few seconds.
- */
-
 import { urlPath } from "../paths.js";
 import { FrameStats, SLOW_FRAME_MS, TimingTable, assetKind, formatBytes, largest, round, scriptOwner } from "./perf-core.js";
 
@@ -35,7 +21,6 @@ let startedAt = 0;
 let canvasFps = [];
 let snapshotTimer = null;
 const listeners = new Set();
-/** Counters since the last snapshot. */
 const interval = { frames: 0, slow: 0, freezes: 0, longTaskMs: 0, worst: 0 };
 
 export const support = {};
@@ -50,15 +35,10 @@ function remember(type, name, ms, detail = "") {
     while (log.length && t - log[0].t > LOG_WINDOW_MS) log.shift();
 }
 
-/** Call `fn` after each snapshot (the window re-renders its stats and graphs). */
 export function onSnapshot(fn) {
     listeners.add(fn);
     return () => listeners.delete(fn);
 }
-
-/* -------------------------------------------- */
-/*  Instrumentation                             */
-/* -------------------------------------------- */
 
 function patchHooks() {
     for (const method of ["call", "callAll"]) {
@@ -124,7 +104,7 @@ function recordResource(entry) {
 }
 
 function startObservers() {
-    // Foundry loads more than the default 250 resource entries; keep them all from now on.
+    // Browsers keep only 250 resource entries by default; Foundry loads more.
     try {
         performance.setResourceTimingBufferSize(5000);
     } catch {
@@ -174,10 +154,6 @@ function frameLoop() {
     }, 1000);
 }
 
-/* -------------------------------------------- */
-/*  Snapshots                                   */
-/* -------------------------------------------- */
-
 function takeSnapshot(seconds) {
     const heap = performance.memory ? round(performance.memory.usedJSHeapSize / 1048576) : null;
     snapshots.push({
@@ -197,16 +173,11 @@ function takeSnapshot(seconds) {
     for (const fn of listeners) fn();
 }
 
-/** (Re)start snapshots at the per-client interval; 0 pauses them. */
 export function scheduleSnapshots() {
     clearInterval(snapshotTimer);
     const seconds = Number(game.settings.get(MODULE_ID, SNAPSHOT_SETTING)) || 0;
     if (seconds > 0) snapshotTimer = setInterval(() => takeSnapshot(seconds), seconds * 1000);
 }
-
-/* -------------------------------------------- */
-/*  Assets                                      */
-/* -------------------------------------------- */
 
 async function headSize(url) {
     try {
@@ -217,11 +188,6 @@ async function headSize(url) {
     }
 }
 
-/**
- * Loaded assets: network requests (resource timing), images on the page and canvas textures (with
- * GPU memory), sizes filled in with HEAD requests where the browser did not report one.
- * @returns {Promise<object[]>} sorted by size, largest first
- */
 export async function scanAssets({ fillSizes = true } = {}) {
     for (const entry of performance.getEntriesByType("resource")) recordResource(entry);
 
@@ -252,17 +218,12 @@ export async function scanAssets({ fillSizes = true } = {}) {
         const missing = [...resources.values()].filter(r => !r.size && ["image", "video", "audio"].includes(r.kind));
         for (let i = 0; i < missing.length; i += 6) {
             await Promise.all(missing.slice(i, i + 6).map(async row => {
-                // Other sites' URLs as they are; this server's paths in URL form (encoded once).
                 row.size = await headSize(/^[a-z]+:\/\//i.test(row.name) ? row.name : urlPath(row.name));
             }));
         }
     }
     return [...resources.values()].sort((a, b) => b.size - a.size);
 }
-
-/* -------------------------------------------- */
-/*  Report                                      */
-/* -------------------------------------------- */
 
 function gpuName() {
     try {
@@ -303,7 +264,6 @@ export function environment() {
     };
 }
 
-/** Current totals since the start (or the last reset). */
 export function currentStats() {
     const f = frames.summary();
     return {
@@ -317,7 +277,6 @@ export function currentStats() {
     };
 }
 
-/** Everything measured, as plain data (JSON report). */
 export async function buildReport({ assets = null } = {}) {
     const list = assets ?? await scanAssets({ fillSizes: false });
     const images = list.filter(r => r.kind === "image");
@@ -369,8 +328,6 @@ export function reset() {
     longTasks = longTaskMs = 0;
     startedAt = now();
 }
-
-/* -------------------------------------------- */
 
 export function initPerfCollector() {
     game.settings.register(MODULE_ID, SNAPSHOT_SETTING, {

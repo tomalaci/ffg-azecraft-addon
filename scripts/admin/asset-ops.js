@@ -1,12 +1,4 @@
-/**
- * Asset operations for the Admin Panel (GM client): find which world documents use a file,
- * convert images to WebP, move files, and relink every document from the old path to the new one.
- *
- * Foundry's API can upload files and create folders but cannot delete, move or rename them. So a
- * "convert" writes `Name.optimized.webp` next to the original and a "move" copies the file; the
- * original is then unused, and the Unused files scan lists it for deleting by hand.
- * Compendium packs are not changed.
- */
+// Foundry's file API can upload files and create folders, but not delete, move or rename them.
 
 import { urlPath } from "../paths.js";
 import { collectAssetPaths, decodePath, mentionsPath, optimizedPath, replacePathDeep, replacePathInString } from "./asset-core.js";
@@ -15,11 +7,6 @@ const MODULE_ID = "ffg-azecraft-addon";
 
 const FilePicker = () => foundry.applications.apps.FilePicker.implementation;
 
-/* -------------------------------------------- */
-/*  Documents                                   */
-/* -------------------------------------------- */
-
-/** Every world document, with its embedded documents (items, tokens, pages...), depth first. */
 function* allDocuments() {
     for (const collection of game.collections) {
         for (const doc of collection) yield* withEmbedded(doc);
@@ -35,7 +22,6 @@ function* withEmbedded(doc) {
     }
 }
 
-/** A document's own data, without its embedded collections (they are handled as documents). */
 function ownSource(doc) {
     const source = doc.toObject();
     for (const [name, field] of Object.entries(doc.constructor.metadata.embedded ?? {})) {
@@ -45,10 +31,6 @@ function ownSource(doc) {
     return source;
 }
 
-/**
- * The data a relink may change: a document's own data minus records of the past (performance
- * reports list the files a player measured; renaming them there would falsify the report).
- */
 function relinkableSource(doc) {
     const source = ownSource(doc);
     if (source.flags?.[MODULE_ID]?.perfReport) {
@@ -63,11 +45,6 @@ function describe(doc) {
     return `${doc.documentName}: ${parent}${doc.name ?? doc.id}`;
 }
 
-/**
- * Which documents use any of the given paths.
- * @param {string[]} paths
- * @returns {Map<string, {doc: Document, label: string, fields: string[]}[]>} per decoded path
- */
 export function findReferences(paths) {
     const wanted = paths.map(decodePath);
     const result = new Map(wanted.map(path => [path, []]));
@@ -91,12 +68,6 @@ function countPaths(counts, source) {
     for (const path of collectAssetPaths(source)) counts.set(path, (counts.get(path) ?? 0) + 1);
 }
 
-/**
- * How many documents use each asset path (for "used by" counts and the unused-file scan): world
- * documents and their embedded documents, world settings (all modules'), the world's own images
- * and, unless turned off, the world's compendium packs.
- * @returns {Promise<Map<string, number>>}
- */
 export async function referenceIndex({ compendiums = true } = {}) {
     const counts = new Map();
     for (const doc of allDocuments()) countPaths(counts, ownSource(doc));
@@ -107,10 +78,6 @@ export async function referenceIndex({ compendiums = true } = {}) {
     return counts;
 }
 
-/**
- * Path counts of the world's compendium packs, kept until a compendium document changes (loading
- * every pack takes seconds, and the Assets tab asks on every folder it opens).
- */
 let packCounts = null;
 let watchingPacks = false;
 
@@ -136,7 +103,6 @@ async function compendiumCounts() {
     return counts;
 }
 
-/** Every file under a folder (sub-folders included, at most `maxFolders` folders). */
 export async function listFiles(root, { maxFolders = 2000 } = {}) {
     const files = [];
     const queue = [root];
@@ -155,10 +121,6 @@ export async function listFiles(root, { maxFolders = 2000 } = {}) {
     return { files, folders };
 }
 
-/* -------------------------------------------- */
-/*  Settings that hold paths                    */
-/* -------------------------------------------- */
-
 function settingReferences(path) {
     const labels = [];
     const art = game.settings.get(MODULE_ID, "defaultActorArt") ?? {};
@@ -172,7 +134,6 @@ async function relinkSettings(oldPath, newPath) {
     const art = game.settings.get(MODULE_ID, "defaultActorArt") ?? {};
     const { data, changed } = replacePathDeep(art, oldPath, newPath);
     if (changed.length) await game.settings.set(MODULE_ID, "defaultActorArt", data);
-    // A replaced original no longer needs its lightweight copy entry.
     const copies = { ...(game.settings.get(MODULE_ID, "imageCopies") ?? {}) };
     const key = Object.keys(copies).find(k => decodePath(k) === decodePath(oldPath));
     if (key) {
@@ -181,14 +142,6 @@ async function relinkSettings(oldPath, newPath) {
     }
 }
 
-/* -------------------------------------------- */
-/*  Relinking                                   */
-/* -------------------------------------------- */
-
-/**
- * Point every document (and addon setting) using `oldPath` at `newPath`.
- * @returns {Promise<{documents: number, failed: string[]}>}
- */
 export async function relink(oldPath, newPath) {
     const refs = findReferences([oldPath]).get(decodePath(oldPath)) ?? [];
     let documents = 0;
@@ -211,10 +164,6 @@ export async function relink(oldPath, newPath) {
     return { documents, failed };
 }
 
-/* -------------------------------------------- */
-/*  Files                                       */
-/* -------------------------------------------- */
-
 export async function fileSize(path) {
     try {
         const response = await fetch(urlPath(path), { method: "HEAD" });
@@ -224,7 +173,6 @@ export async function fileSize(path) {
     }
 }
 
-/** List a folder of the user data: {dirs, files}. */
 export async function browse(path) {
     const result = await FilePicker().browse("data", path || "");
     return { dirs: (result.dirs ?? []).map(decodePath), files: (result.files ?? []).map(decodePath), target: decodePath(result.target ?? path) };
@@ -247,7 +195,7 @@ async function ensureDirectory(directory) {
         try {
             await FilePicker().createDirectory("data", path, {});
         } catch {
-            // Already exists.
+            // Foundry throws when the folder already exists.
         }
     }
 }
@@ -266,13 +214,6 @@ async function download(path) {
     return response.blob();
 }
 
-/**
- * Make a WebP version of an image next to it (Name.optimized.webp).
- * @param {string} path
- * @param {{quality?: number, maxSide?: number}} options  quality 0-1 (default 0.9); maxSide 0 keeps the size
- * @returns {Promise<{path: string|null, skipped: boolean, before: number, after: number, width: number, height: number}>}
- *          skipped when WebP would not be at least 5% smaller (nothing is uploaded then)
- */
 export async function convertToWebp(path, { quality = 0.9, maxSide = 0 } = {}) {
     const blob = await download(path);
     const bitmap = await createImageBitmap(blob);
@@ -286,9 +227,8 @@ export async function convertToWebp(path, { quality = 0.9, maxSide = 0 } = {}) {
         context.drawImage(bitmap, 0, 0, width, height);
         const webp = await canvas.convertToBlob({ type: "image/webp", quality });
         if (webp.type !== "image/webp") throw new Error("This browser cannot encode WebP; use Chrome, Edge or a recent Firefox.");
-        // Files cannot be deleted afterwards, so do not upload a copy that saves nothing.
         if (webp.size >= blob.size * 0.95) return { path: null, skipped: true, before: blob.size, after: webp.size, width, height };
-        // "Name.png" and "Name.jpg" in one folder would share "Name.optimized.webp": uploads overwrite.
+        // A Foundry upload silently overwrites a file of the same name.
         let target = optimizedPath(path);
         if (await exists(target.path)) target = optimizedPath(path, { withExtension: true });
         if (await exists(target.path)) throw new Error(`${target.path} already exists`);
@@ -299,7 +239,6 @@ export async function convertToWebp(path, { quality = 0.9, maxSide = 0 } = {}) {
     }
 }
 
-/** Copy a file into a folder (same name). Refuses to overwrite an existing file. */
 export async function copyTo(path, folder) {
     const name = decodePath(path).split("/").pop();
     const target = `${folder.replace(/\/+$/, "")}/${name}`;

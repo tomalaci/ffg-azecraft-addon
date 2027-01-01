@@ -1,8 +1,3 @@
-/**
- * Editor for a power preset: name, power, subtype (Tech element, construct, ...) and the modifiers
- * to tick in advance. Saves into the Actor's `powerPresets` flag.
- */
-
 import {
     MAX_RANKS,
     POWER_MODIFIER_CATALOG,
@@ -26,11 +21,6 @@ const TEMPLATE = `modules/${MODULE_ID}/templates/actors/parts/power-preset-edito
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
 export class PowerPresetEditor extends HandlebarsApplicationMixin(ApplicationV2) {
-    /**
-     * Open the editor for a new preset of a discipline, or for an existing preset.
-     * @param {Actor} actor
-     * @param {{discipline?: string, presetId?: string}} options
-     */
     static open(actor, { discipline = "biotics", presetId = null } = {}) {
         const existing = presetId
             ? normalizePresets(actor.getFlag(MODULE_ID, FLAG)).find(preset => preset.id === presetId)
@@ -98,7 +88,6 @@ export class PowerPresetEditor extends HandlebarsApplicationMixin(ApplicationV2)
         };
     }
 
-    /** Read the form into the draft, keeping only modifiers the chosen power allows. */
     #readForm() {
         const data = new foundry.applications.ux.FormDataExtended(this.element).object;
         const power = findPower(data.power) ?? findPower(this.draft.power);
@@ -120,7 +109,6 @@ export class PowerPresetEditor extends HandlebarsApplicationMixin(ApplicationV2)
             this.draft = this.#readForm();
             return;
         }
-        // Power, subtype or modifiers changed: the options and the difficulty preview follow.
         const previousPower = this.draft.power;
         this.draft = this.#readForm();
         if (this.draft.power !== previousPower) this.draft.subtype = null;

@@ -1,11 +1,5 @@
-/**
- * Market: pure helpers (unit-tested). The Market lists what the world has (Items and vehicle Actors)
- * with their price and rarity; nothing here comes from the books.
- */
-
 import { categoryInfo, categoryOf, categoryOrder } from "./market-categories.js";
 
-/** What the Market lists, in the order of the type filter. `doc` is the Foundry document class name. */
 export const MARKET_TYPES = Object.freeze({
     weapon: { label: "Weapon", plural: "Weapons", icon: "fa-solid fa-gun", doc: "Item" },
     armour: { label: "Armour", plural: "Armour", icon: "fa-solid fa-shield-halved", doc: "Item" },
@@ -16,7 +10,6 @@ export const MARKET_TYPES = Object.freeze({
     shipattachment: { label: "Vehicle attachment", plural: "Vehicle attachments", icon: "fa-solid fa-gears", doc: "Item" }
 });
 
-/** Columns that sort, and how. */
 export const SORT_KEYS = Object.freeze(["name", "type", "price", "rarity", "hardpoints", "encumbrance", "folder"]);
 
 const RARITY_DIFFICULTY = [
@@ -28,14 +21,12 @@ const RARITY_DIFFICULTY = [
     [Infinity, "Formidable", 5]
 ];
 
-/** The check to find an item of a rarity: { label, dice } (Formidable above 10, upgraded once per point beyond). */
 export function rarityDifficulty(rarity) {
     const value = Math.max(0, Math.round(Number(rarity) || 0));
     const [, label, dice] = RARITY_DIFFICULTY.find(([max]) => value <= max);
     return { label, dice, upgrades: Math.max(0, value - 10) };
 }
 
-/** The rarity guide shown in the Market (game numbers; the wording is ours). */
 export const RARITY_GUIDE = Object.freeze({
     find: "Finding an item takes a Negotiation check (Streetwise on the black market, or a fitting Knowledge), its difficulty set by the item's rarity. The GM always decides whether something is on sale at all.",
     levels: [
@@ -64,7 +55,6 @@ const number = value => {
 
 const MELEE = /^(melee|brawl)/i;
 
-/** A short line of the stats that matter when shopping. */
 export function statsSummary(type, system = {}) {
     const parts = [];
     const add = (label, value) => {
@@ -112,27 +102,17 @@ export function statsSummary(type, system = {}) {
     return parts.filter(Boolean).join(" · ");
 }
 
-/**
- * Hard points, for what has them: the room for attachments on a weapon, armour or vehicle, or what an
- * attachment takes up. Null for anything else.
- */
 export function hardpointsOf(type, system = {}) {
     if (type === "gear") return null;
     return number(type === "vehicle" ? system.stats?.customizationHardPoints?.value : system.hardpoints?.value);
 }
 
-/** Whether a type takes up hard points rather than offering them. */
 export const usesHardpoints = type => type === "itemattachment" || type === "shipattachment";
 
-/** The price of an item or vehicle (vehicles keep price and rarity under system.stats). */
 export function priceOf({ type, system = {} }) {
     return number(type === "vehicle" ? system.stats?.cost?.value : system.price?.value);
 }
 
-/**
- * A Market row from a document's plain data: { uuid, type, name, img, system, folder, category, note },
- * where `category` is the GM's choice, if any, and `note` a few words on what the stats don't show.
- */
 export function marketEntry({ uuid, type, name, img, system = {}, folder = "", category = "", note = "" }) {
     const vehicle = type === "vehicle";
     const rarityData = vehicle ? system.stats?.rarity : system.rarity;
@@ -153,14 +133,12 @@ export function marketEntry({ uuid, type, name, img, system = {}, folder = "", c
     };
 }
 
-/** Default filters: everything priced, cheapest first. */
 export function defaultFilters() {
     return { query: "", types: [], categories: [], rarityMin: null, rarityMax: null, priceMin: null, priceMax: null, restricted: "any", unpriced: false, folder: "" };
 }
 
 const blank = value => value === null || value === undefined || value === "" || Number.isNaN(Number(value));
 
-/** Rows that pass the filters. Categories ("type:key") narrow only the types they belong to. The query matches any word in the name, stats, folder or category. */
 export function filterEntries(entries, filters = defaultFilters()) {
     const words = String(filters.query ?? "").toLowerCase().split(/\s+/).filter(Boolean);
     const types = new Set(filters.types ?? []);
@@ -185,7 +163,6 @@ export function filterEntries(entries, filters = defaultFilters()) {
 
 const TYPE_ORDER = Object.keys(MARKET_TYPES);
 
-/** Sorted copy; ties fall back to the name. Entries without hard points come last either way. */
 export function sortEntries(entries, key = "price", direction = "asc") {
     const sign = direction === "desc" ? -1 : 1;
     const byName = (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true });
@@ -204,7 +181,6 @@ export function sortEntries(entries, key = "price", direction = "asc") {
 
 const escapeHtml = text => String(text ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
-/** A price list as journal page HTML (the page shows its own title): one table per type, rows in the given order, names linked. */
 export function priceListHtml(entries, { note = "" } = {}) {
     const groups = new Map();
     for (const entry of entries) {
@@ -219,10 +195,8 @@ export function priceListHtml(entries, { note = "" } = {}) {
     return `${note ? `<p>${escapeHtml(note)}</p>` : ""}${sections.join("")}`;
 }
 
-/** Qualities without a rating (their stored rank is meaningless). */
 const RANKLESS = new Set(["auto-fire", "autofire", "inferior", "knockdown", "stun damage", "sunder", "superior", "reinforced", "personal scale", "ion"]);
 
-/** An item's qualities (system.itemmodifier) as "Pierce 2, Auto-fire"; "(active)/(passive)" tags dropped. */
 export function qualitiesText(modifiers = []) {
     return (Array.isArray(modifiers) ? modifiers : [])
         .map(mod => {

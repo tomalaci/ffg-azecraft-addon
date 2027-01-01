@@ -1,19 +1,12 @@
 /* MIT License   Copyright (c) 2020 KayelGee    https://github.com/KayelGee/DrawingTokenizer */
 
-/**
- * "Convert drawings to an image" (precise drawing, see docs/precise-drawing.md): a button in the
- * drawing controls renders the selected drawings into one WebP image, then either downloads it or
- * (GMs) uploads it to `worlds/<world id>/converted-drawings/`, places a tile with it at the same spot
- * and hides the drawings. Based on Precise Drawing Tools, whose convert code derives from KayelGee's
- * DrawingTokenizer (both MIT, see LICENSE in this folder).
- */
+/* Based on Precise Drawing Tools, whose convert code derives from DrawingTokenizer (both MIT, see LICENSE). */
 
 import { imageFileName, softenFullChannels, uploadFolder } from "./drawing-core.js";
 
 const TOOL = "azecraftConvertDrawings";
 const QUALITY = 0.92;
 
-/** A progress notification; `step` and `done` do nothing once it is gone. */
 function progress(message) {
     const bar = ui.notifications.info(message, { progress: true });
     return {
@@ -22,12 +15,7 @@ function progress(message) {
     };
 }
 
-/**
- * Redraw a drawing's shape into a new graphics object with the same calls as Foundry's
- * `Drawing#_refreshShape`, lowering full-strength channels of half-transparent colours: PIXI renders
- * those wrongly into an image. (The original changed the drawings' own colours for this, which every
- * client saw, and changed them back afterwards.)
- */
+/** Mirrors Foundry's `Drawing#_refreshShape`, which only draws into the drawing's own graphics. */
 function copyShape(drawing) {
     const { SHAPE_TYPES } = foundry.canvas.placeables.Drawing;
     const line = drawing._getLineStyle();
@@ -55,10 +43,6 @@ function copyShape(drawing) {
     return graphics;
 }
 
-/**
- * A copy of one drawing at its canvas position: Foundry places `shape` at the drawing's centre with a
- * pivot and rotation, and its text as a child of the shape.
- */
 function copyDrawing(drawing) {
     const { shape, document } = drawing;
     const holder = new PIXI.Container();
@@ -78,10 +62,6 @@ function copyDrawing(drawing) {
     return holder;
 }
 
-/**
- * Render drawings into a WebP blob. The image covers exactly the container's bounds (which include
- * line widths, rotation and text), so the tile goes there.
- */
 async function renderDrawings(drawings) {
     const bar = progress("Preparing the drawings...");
     const container = new PIXI.Container();
@@ -112,7 +92,6 @@ async function ensureFolder(folder) {
     if (!listing.dirs.includes(folder)) await FilePicker.implementation.createDirectory("data", folder);
 }
 
-/** Upload the image, place a tile with it and hide the drawings (GMs only). */
 async function replaceWithTile(drawings, image, fileName) {
     const bar = progress("Uploading the image...");
     const folder = uploadFolder(game.world.id);
@@ -124,7 +103,7 @@ async function replaceWithTile(drawings, image, fileName) {
     } catch (error) {
         console.error(error);
     }
-    // upload() answers false, nothing or {} when it fails (it shows its own errors for some).
+    // Foundry's upload() does not throw when it fails: it returns false, undefined or {}.
     if (!uploaded?.path) {
         bar.done("Upload failed.");
         ui.notifications.error("The image could not be uploaded; the drawings are unchanged.");
@@ -211,7 +190,6 @@ async function openConvertDialog() {
     }
 }
 
-/** Add the convert button to the drawing controls (getSceneControlButtons). */
 export function addConvertButton(controls) {
     const drawings = controls.drawings;
     if (!drawings) return;

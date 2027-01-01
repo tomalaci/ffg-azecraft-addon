@@ -38,24 +38,19 @@ test("capacity changes keep the tug of war balanced", () => {
 });
 
 test("story points per squad: switching saves the live pool and loads the next squad's", () => {
-    // First run: the existing pool belongs to the active squad.
     let step = switchSquadPool({}, { squad: 3, threat: 2 }, "a", ["a", "b"]);
     assert.deepEqual(step, { store: { owner: "a", pools: {} }, pool: null, changed: true });
 
-    // A new squad starts empty; squad a's pool is kept.
     step = switchSquadPool(step.store, { squad: 1, threat: 4 }, "b", ["a", "b"]);
     assert.deepEqual(step.pool, { squad: 0, threat: 0 });
     assert.deepEqual(step.store, { owner: "b", pools: { a: { squad: 1, threat: 4 } } });
 
-    // Back to a: its pool returns, b's is kept.
     step = switchSquadPool(step.store, { squad: 2, threat: 0 }, "a", ["a", "b"]);
     assert.deepEqual(step.pool, { squad: 1, threat: 4 });
     assert.deepEqual(step.store, { owner: "a", pools: { b: { squad: 2, threat: 0 } } });
 
-    // Same squad again: nothing to do.
     assert.deepEqual(switchSquadPool(step.store, { squad: 9, threat: 9 }, "a", ["a", "b"]), { store: step.store, pool: null, changed: false });
 
-    // The active squad was deleted: its pool is dropped, and deleted squads' pools are cleaned up.
     step = switchSquadPool({ owner: "x", pools: { b: { squad: 2, threat: 0 }, gone: { squad: 1, threat: 1 } } }, { squad: 5, threat: 5 }, "b", ["b"]);
     assert.deepEqual(step, { store: { owner: "b", pools: {} }, pool: { squad: 2, threat: 0 }, changed: true });
 });

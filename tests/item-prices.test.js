@@ -14,15 +14,12 @@ test("property keys drop the (active)/(passive) note", () => {
 });
 
 test("weapon price: damage bands, crit and range add up", () => {
-    // damage 6: 2 x 50 + 75; crit 3: 150; medium: 100
     assert.equal(total({ type: "weapon", damage: 6, crit: 3, range: "Medium" }), 425);
     assert.equal(total({ type: "weapon", damage: 3, crit: 5, range: "Short" }), 0);
-    // damage 13: 100 + 150 + 250 + 525 + 500
     assert.equal(total({ type: "weapon", damage: 13, crit: 6, range: "Engaged" }), 1525);
 });
 
 test("melee halves the price, single use takes its percentage; the base price counts too", () => {
-    // pierce 1 + defensive 1 = 200, base 40, halved for Melee
     const props = [{ name: "Pierce (passive)", rank: 1 }, { name: "Defensive (passive)", rank: 1 }];
     assert.equal(total({ type: "weapon", skill: "Melee", damage: 2, crit: 5, range: "Engaged", basePrice: 40 }, props), 120);
     const grenade = { type: "weapon", damage: 8, crit: 4, range: "Short" };

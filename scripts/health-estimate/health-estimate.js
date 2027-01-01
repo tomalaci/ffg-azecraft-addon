@@ -1,13 +1,4 @@
-/**
- * Health estimate: a short text over a token ("Unharmed" ... "Near Death", "Dead"; vehicles
- * "Pristine" ... "Wrecked") from the share of its wound or hull trauma threshold it has left. A
- * trimmed, starwarsffg-only port of the Health Estimate module (MIT, see LICENSE in this folder).
- * See docs/health-estimate.md.
- *
- * One PIXI.Text per token, in a container on canvas.interface (above tokens, like scrolling text),
- * created on first show and then only re-styled when its label or colour changes. While the Health
- * Estimate module is active this feature stays off, so tokens don't get two texts.
- */
+/** A trimmed, starwarsffg-only port of the Health Estimate module (MIT, see LICENSE in this folder). */
 
 import { AUTO_DEAD_FLAG, FLAGS, LEGACY_ID, MODULE_ID, VISIBILITY, actorHealth, diesAtZero, estimate, readFlags, visibleTo } from "./health-core.js";
 
@@ -22,14 +13,12 @@ const SETTINGS = {
     position: "healthEstimatePosition",
     size: "healthEstimateSize"
 };
-/** Text is drawn at 4x and scaled down, for sharp text when zoomed in (as Health Estimate does). */
+// PIXI rasterises text at its font size: draw it at 4x and scale down, so it stays sharp when zoomed in.
 const FONT_SIZE = 96;
 const BASE_SCALE = 0.25;
 
-/** Settings read on every refresh, kept here so a refresh does not look them up. */
 const options = {};
 let container = null;
-/** Token id -> { text: PIXI.Text, label, fill, stroke }. */
 const cache = new Map();
 let combatRunning = false;
 
@@ -108,10 +97,6 @@ function registerSettings() {
     });
 }
 
-/**
- * Toggle a flag (a FLAGS name) on the controlled tokens: on for all, or off when every one already
- * has it. Switching off also clears a Health Estimate flag left on the token or its actor.
- */
 async function toggleTokenFlag(name, describe) {
     const tokens = canvas.ready ? canvas.tokens.controlled.filter(token => token.actor) : [];
     if (!tokens.length) return;
@@ -153,10 +138,6 @@ function registerKeybindings() {
     });
 }
 
-/* -------------------------------------------- */
-/*  Rendering                                   */
-/* -------------------------------------------- */
-
 function isCombatRunning() {
     const sceneId = canvas.scene?.id;
     return game.combats.some(combat => combat.started && (!combat._source.scene || combat._source.scene === sceneId));
@@ -167,7 +148,6 @@ function statusDead(token) {
     return Boolean(token.actor?.statuses?.has(defeated) || token.combatant?.defeated);
 }
 
-/** The estimate this user sees on a token now, or null for none. */
 function tokenEstimate(token) {
     const actor = token.actor;
     if (!actor || token.isPreview || !token.isVisible || token.document.isSecret) return null;
@@ -191,7 +171,6 @@ function place(entry, token) {
     const { text } = entry;
     const top = options.position !== "bottom";
     const gridScale = canvas.dimensions.size / 100;
-    // Larger tokens get larger text (Health Estimate's "scale to token size", on by default).
     text.scale.set(BASE_SCALE * gridScale * token.document.width * options.size);
     text.anchor.set(0.5, top ? 1 : 0);
     text.position.set(token.x + (token.w / 2), top ? token.y - 2 : token.y + token.h + 2);
@@ -214,7 +193,6 @@ function createText(data) {
     return container.addChild(text);
 }
 
-/** Show, update or hide one token's text. */
 function update(token) {
     if (!container || container.destroyed || !token?.id || token.isPreview) return;
     let entry = cache.get(token.id);
@@ -227,7 +205,6 @@ function update(token) {
         entry = { text: createText(data), ...data };
         cache.set(token.id, entry);
     } else {
-        // Only real changes touch the text: a change re-renders its texture.
         if (entry.label !== data.label) entry.text.text = entry.label = data.label;
         if (entry.fill !== data.fill) entry.text.style.fill = entry.fill = data.fill;
         if (entry.stroke !== data.stroke) entry.text.style.stroke = entry.stroke = data.stroke;
@@ -254,10 +231,9 @@ function refreshActor(actor) {
 }
 
 function onRefreshToken(token, flags) {
-    // Drag previews share the token's id: they must not move its text.
+    // Foundry's drag previews share the token's id: they must not move its text.
     if (token.isPreview) return;
     const entry = cache.get(token.id);
-    // While a token moves only its position changes: move the text, don't recompute it.
     if (entry && !(flags.refreshState || flags.refreshVisibility || flags.refreshSize)) {
         if (entry.text.visible) place(entry, token);
         return;
@@ -290,18 +266,9 @@ function onCombatChange() {
     if (options.combatOnly) refreshAll();
 }
 
-/* -------------------------------------------- */
-/*  NPCs die                                    */
-/* -------------------------------------------- */
-
 /** Actors whose dead status is being written (updateActor and updateToken can both report one change). */
 const pendingDead = new Set();
 
-/**
- * The active GM gives an NPC Foundry's dead status (as the overlay) when its wounds pass the
- * threshold, and takes it off again when it is healed, if this feature put it on. Removing the
- * status by hand keeps it off until the NPC is healed and goes down again.
- */
 async function syncDeadStatus(actor) {
     if (!actor || !isActiveGM() || !options.npcsDie || !options.deadStatus || pendingDead.has(actor.uuid)) return;
     const health = actorHealth(actor);
@@ -331,8 +298,6 @@ async function syncDeadStatus(actor) {
 
 const touchesHealth = changes => foundry.utils.hasProperty(changes, "system.stats")
     || foundry.utils.hasProperty(changes, "system.quantity") || foundry.utils.hasProperty(changes, "system.unit_wounds");
-
-/* -------------------------------------------- */
 
 function registerHooks() {
     Hooks.on("canvasReady", onCanvasReady);

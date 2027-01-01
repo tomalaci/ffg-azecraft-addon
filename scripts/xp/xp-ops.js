@@ -1,14 +1,3 @@
-/**
- * XP Management data (GMs only; everything is stored in the world, so every GM sees the same):
- *
- * - The roster: a world setting with the ids of the characters added to XP Management.
- * - XP changes: the actor's `system.experience` plus an entry in its own XP log (the
- *   `starwarsffg.xpLog` flag the character sheet shows, read-only here), and a row in the XP Ledger
- *   journal.
- * - The XP Ledger: a GM-only Journal Entry. Its rows are kept as data in a flag; its "Log" page is
- *   rewritten from them after every change, so it reads as a table.
- */
-
 import { applyXpChange, changeLabel, changeLogEntry, ledgerRow, signed, xpStatus, xpSummary } from "./xp-core.js";
 
 export const MODULE_ID = "ffg-azecraft-addon";
@@ -22,16 +11,11 @@ function assertGM() {
     if (!game.user?.isGM) throw new Error("Only a GM can manage XP.");
 }
 
-/* -------------------------------------------- */
-/*  Roster                                      */
-/* -------------------------------------------- */
-
 export function readRoster() {
     const ids = game.settings.get(MODULE_ID, ROSTER_SETTING) ?? [];
     return (Array.isArray(ids) ? ids : []).filter(id => typeof id === "string");
 }
 
-/** The roster's actors (ids of deleted actors are skipped). */
 export function rosterActors() {
     return readRoster().map(id => game.actors.get(id)).filter(Boolean);
 }
@@ -47,7 +31,6 @@ export async function removeFromRoster(actorId) {
     await game.settings.set(MODULE_ID, ROSTER_SETTING, readRoster().filter(id => id !== actorId));
 }
 
-/** Player characters that can still be added, player-owned first. */
 export function addableCharacters() {
     const inRoster = new Set(readRoster());
     const owned = actor => game.users.some(user => !user.isGM && actor.testUserPermission(user, "OWNER"));
@@ -57,25 +40,16 @@ export function addableCharacters() {
         .sort((a, b) => Number(b.owned) - Number(a.owned) || a.name.localeCompare(b.name));
 }
 
-/* -------------------------------------------- */
-/*  XP and the character's XP log               */
-/* -------------------------------------------- */
-
 export function xpLog(actor) {
     const log = actor.getFlag(...LOG_FLAG);
     return Array.isArray(log) ? log : [];
 }
 
-/** Total (all XP ever given), available and spent XP, from the actor and its XP log. */
 export function actorXp(actor) {
     return xpStatus(actor.system.experience, xpLog(actor));
 }
 
-/**
- * Add, reduce or set XP for characters, with the reason logged on each character and in the ledger.
- * Writes the actor's stored values (not the ones after Active Effects), so purchases stay intact.
- * @returns {Promise<{changed: string[], failed: string[]}>}
- */
+// Updates start from _source: actor.system already has the purchases' Active Effects applied.
 export async function changeXp(actorIds, mode, amount, reason) {
     assertGM();
     const rows = [];
@@ -104,12 +78,6 @@ export async function changeXp(actorIds, mode, amount, reason) {
     return { changed, failed };
 }
 
-/**
- * Set the stored total XP of characters to all XP ever given (available + spent). Spending recorded
- * with the system's Adjust XP dialog used to lower the stored total too. Logged in the ledger only
- * (the character's XP log is about XP given and spent, and neither changes).
- * @returns {Promise<string[]>} "Name: 5 → 95" per repaired character
- */
 export async function repairTotals(actorIds) {
     assertGM();
     const rows = [];
@@ -132,15 +100,10 @@ export async function repairTotals(actorIds) {
     return repaired;
 }
 
-/** Record in the ledger an Adjust XP made from XP Management (available XP only). */
 export async function recordAdjustment(actor, { amount, reason, before, after }) {
     assertGM();
     await appendLedger([ledgerRow({ actorId: actor.id, actorName: actor.name, gm: game.user.name, mode: "adjust", amount, before, after, reason })]);
 }
-
-/* -------------------------------------------- */
-/*  XP Ledger journal                           */
-/* -------------------------------------------- */
 
 export function findLedger() {
     return game.journal.find(entry => entry.getFlag(MODULE_ID, LEDGER_FLAG)) ?? null;

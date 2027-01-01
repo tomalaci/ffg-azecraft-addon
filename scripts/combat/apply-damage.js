@@ -1,23 +1,14 @@
-/**
- * "Apply damage" helper on weapon roll chat cards (GM only). It never acts on its own: the GM
- * clicks it, checks or edits each target's number in a dialog, and only then are wounds (or
- * strain) added. Targets are the GM's targeted tokens, or the selected ones when none are
- * targeted. Qualities other than Pierce, Breach and Stun Damage stay reminders on the card.
- */
-
 import { damageAfterSoak, effectiveSoak, hasQuality, hitDamage, qualityRank } from "./damage.js";
 
 const DAMAGEABLE = new Set(["character", "minion", "rival", "nemesis"]);
 
 const { DialogV2 } = foundry.applications.api;
 
-/** Weapon damage as the card shows it (adjusted, else the base value). */
 function weaponDamage(data) {
     const adjusted = Number(data?.system?.damage?.adjusted);
     return adjusted ? adjusted : Number(data?.system?.damage?.value) || 0;
 }
 
-/** The weapon's current qualities (with attachments and ammo), from the item sheet summary. */
 async function weaponQualities(roll) {
     const uuid = roll.data?.flags?.starwarsffg?.uuid ?? roll.data?.flags?.starwarsffg?.ffgUuid;
     try {
@@ -120,7 +111,7 @@ export function initApplyDamage() {
         card.append(bar);
     });
 
-    // Delegated: the system re-renders chat card markup after this hook, dropping element listeners.
+    // Delegated: the system rewrites the chat card's innerHTML after this hook, dropping element listeners.
     document.addEventListener("click", event => {
         const button = event.target.closest?.(".azdm [data-azdm=apply]");
         if (!button || !game.user.isGM) return;

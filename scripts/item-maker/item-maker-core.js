@@ -1,19 +1,9 @@
-/**
- * Item Maker rules (pure, unit-tested): which item types can be made and with which fields, turning
- * the form into Item data, finding similarly named items, and keeping icon paths inside the icon
- * folders GMs allow. Prices come from the price table (item-prices.js).
- *
- * Players' items are created by the active GM's client from a draft (plain values only), so the
- * draft is normalized here and the Item data is always built by this code, never taken from a client.
- */
-
 export const NAME_MAX = 120;
 export const DESCRIPTION_MAX = 4000;
 export const SPECIAL_MAX = 300;
 export const MAX_PROPERTIES = 20;
 const NUMBER_MAX = 9999999;
 
-/** Item types the maker offers, with the stat groups each one has (starwarsffg 2.0 data). */
 export const MAKER_TYPES = {
     weapon: { label: "Weapon", icon: "fa-solid fa-gun", groups: ["basic", "hardpoints", "weapon"], properties: true },
     armour: { label: "Armour", icon: "fa-solid fa-shield-halved", groups: ["basic", "hardpoints", "armour"], properties: true },
@@ -21,7 +11,6 @@ export const MAKER_TYPES = {
     itemattachment: { label: "Attachment", icon: "fa-solid fa-puzzle-piece", groups: ["basic", "hardpoints", "attachment"], properties: true }
 };
 
-/** The system's own default image per type (as on its new items); Foundry's item bag otherwise. */
 const DEFAULT_IMAGES = { weapon: "weapon", armour: "armor", gear: "gear", itemattachment: "attachment" };
 
 export function defaultImage(type) {
@@ -30,10 +19,8 @@ export function defaultImage(type) {
 
 export const WEAPON_SKILLS = ["Ranged-Light", "Ranged-Heavy", "Gunnery", "Melee", "Brawl", "Biotics", "Tech", "Mechanics"];
 export const RANGES = ["Engaged", "Short", "Medium", "Long", "Extreme"];
-/** Skills whose weapons add Brawn to their damage. */
 const BRAWN_SKILLS = new Set(["melee", "brawl"]);
 
-/** Icon folders offered by default; GMs can add and remove folders. */
 export const DEFAULT_ICON_PATHS = [
     "systems/starwarsffg/images",
     "icons/svg",
@@ -49,11 +36,6 @@ export const DEFAULT_ICON_PATHS = [
 
 export const IMAGE_EXTENSIONS = [".png", ".jpg", ".jpeg", ".webp", ".svg", ".gif", ".avif"];
 
-/* -------------------------------------------- */
-/*  Paths                                       */
-/* -------------------------------------------- */
-
-/** A folder path as GMs type it: no leading/trailing slashes, no "..", no protocol. Null if unusable. */
 export function cleanFolderPath(raw) {
     // Foundry's file browser returns URL-encoded paths ("Mass%20Effect"); compare them decoded.
     const path = decodePath(raw).trim().replace(/\\/g, "/").replace(/^\/+|\/+$/g, "").replace(/\/{2,}/g, "/");
@@ -63,12 +45,11 @@ export function cleanFolderPath(raw) {
     return path;
 }
 
-/** Foundry's file source for a path: core icons and UI art are "public", everything else "data". */
+// Foundry keeps its core files in the "public" file source, everything else in "data".
 export function iconSource(path) {
     return /^(icons|ui|sounds)\//.test(path) || path === "icons" ? "public" : "data";
 }
 
-/** Whether `path` is one of `roots` or inside one of them. */
 export function isWithinRoots(path, roots) {
     const clean = cleanFolderPath(path);
     if (!clean) return false;
@@ -83,7 +64,6 @@ function decodePath(path) {
     }
 }
 
-/** A usable item image: a relative image path without "..", else null. */
 export function cleanImagePath(raw) {
     const path = String(raw ?? "").trim();
     if (!path || path.length > 500) return null;
@@ -92,10 +72,6 @@ export function cleanImagePath(raw) {
     const extension = path.toLowerCase().match(/\.[a-z0-9]+$/)?.[0];
     return extension && IMAGE_EXTENSIONS.includes(extension) ? path : null;
 }
-
-/* -------------------------------------------- */
-/*  Drafts                                      */
-/* -------------------------------------------- */
 
 function int(value, { min = 0, max = NUMBER_MAX, fallback = 0 } = {}) {
     const number = Math.trunc(Number(value));
@@ -110,15 +86,10 @@ function oneOf(value, list, fallback) {
     return list.includes(value) ? value : fallback;
 }
 
-/** A blank draft for a type. */
 export function emptyDraft(type = "weapon") {
     return normalizeDraft({ type });
 }
 
-/**
- * The form's values, cleaned and clamped. Unknown fields are dropped; every field has a value, so
- * switching types keeps what was typed.
- */
 export function normalizeDraft(raw = {}, { attachmentTypes = ["all", "weapon", "armour"] } = {}) {
     const type = Object.hasOwn(MAKER_TYPES, raw.type) ? raw.type : "weapon";
     const seen = new Set();
@@ -146,7 +117,6 @@ export function normalizeDraft(raw = {}, { attachmentTypes = ["all", "weapon", "
         soak: int(raw.soak, { max: 99 }),
         defence: int(raw.defence, { max: 99 }),
         singleUse: raw.singleUse === true || raw.singleUse === "true" || raw.singleUse === "on",
-        // The crafting check's skill; "" picks it from the item (item-prices.js craftingPlan).
         craftSkill: oneOf(raw.craftSkill, ["", "Mechanics", "Computers", "Medicine"], ""),
         attachmentType: oneOf(raw.attachmentType, attachmentTypes, attachmentTypes[0] ?? "all"),
         properties: MAKER_TYPES[type].properties ? properties : []
@@ -159,7 +129,6 @@ export function validateDraft(draft) {
     return errors;
 }
 
-/** Plain text to the HTML of an item description: escaped paragraphs and line breaks. */
 export function descriptionHtml(plain) {
     const escape = s => s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
     return String(plain ?? "")
@@ -170,17 +139,6 @@ export function descriptionHtml(plain) {
         .join("");
 }
 
-/**
- * Item data for `Item.create` from a normalized draft.
- * @param {object} draft            normalizeDraft output
- * @param {object} options
- * @param {Map<string, object>} [options.properties]  property items by id, as plain data (toObject)
- * @param {() => string} [options.newId]             id for each property copy
- * @param {string|null} [options.folder]
- * @param {object} [options.ownership]
- * @param {object} [options.flags]
- * @param {{total: number, html: string}} [options.price]  the worked-out price and its description part
- */
 export function buildItemData(draft, { properties = new Map(), newId = () => "", folder = null, ownership = undefined, flags = {}, price = { total: 0, html: "" } } = {}) {
     const groups = new Set(MAKER_TYPES[draft.type].groups);
     const system = { description: descriptionHtml(draft.description) + price.html };
@@ -211,8 +169,7 @@ export function buildItemData(draft, { properties = new Map(), newId = () => "",
             .map(({ id, rank }) => {
                 const source = properties.get(id);
                 if (!source) return null;
-                // Like dropping a property on an item: the copy keeps the property's _id (the system's
-                // rank dialog finds it by _id) and gets its own id.
+                // The system's sheet finds a property by its `_id`, so the copy keeps the original's.
                 const copy = structuredClone(source);
                 copy.id = newId();
                 copy.system = { ...copy.system, rank, rank_current: rank };
@@ -232,12 +189,7 @@ export function buildItemData(draft, { properties = new Map(), newId = () => "",
     };
 }
 
-/** Item types that take a dropped property's Active Effects (as the system's item sheet does). */
 export const EFFECT_TARGET_TYPES = new Set(["armour", "weapon", "itemattachment"]);
-
-/* -------------------------------------------- */
-/*  Similar items                               */
-/* -------------------------------------------- */
 
 function normalizeName(name) {
     return String(name ?? "").toLowerCase().replace(/\(.*?\)/g, " ").replace(/[^a-z0-9]+/g, " ").trim();
@@ -253,7 +205,6 @@ function bigrams(value) {
     return grams;
 }
 
-/** Shared letter pairs of two strings, 0..1 (Sørensen–Dice). */
 function dice(x, y) {
     const gx = bigrams(x);
     const gy = bigrams(y);
@@ -263,12 +214,10 @@ function dice(x, y) {
     return total ? (2 * overlap) / total : 0;
 }
 
-/** Two words match when equal, one starts the other, or they are spelled nearly alike ("pistl"). */
 function wordsMatch(w, v) {
     return v === w || (w.length > 2 && v.length > 2 && (v.startsWith(w) || w.startsWith(v))) || (w.length > 3 && v.length > 3 && dice(w, v) >= 0.6);
 }
 
-/** Similarity of two names, 0..1 (matching words count strongly, then shared letter pairs). */
 export function nameSimilarity(a, b) {
     const x = normalizeName(a);
     const y = normalizeName(b);
@@ -281,10 +230,6 @@ export function nameSimilarity(a, b) {
     return Math.max(wordScore, dice(x, y));
 }
 
-/**
- * Items whose names look like `name`, best first. `items` are {id, name, type, ...}.
- * Needs at least two letters; items below `threshold` are left out.
- */
 export function similarItems(name, items, { limit = 6, threshold = 0.45 } = {}) {
     if (normalizeName(name).replace(/ /g, "").length < 2) return [];
     return items
@@ -295,7 +240,6 @@ export function similarItems(name, items, { limit = 6, threshold = 0.45 } = {}) 
         .map(entry => ({ ...entry.item, score: Math.round(entry.score * 100) / 100 }));
 }
 
-/** Property items matching a search (name contains every typed word), best first. */
 export function searchProperties(query, properties, limit = 12) {
     const words = normalizeName(query).split(" ").filter(Boolean);
     return properties

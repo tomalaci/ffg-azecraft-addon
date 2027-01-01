@@ -1,11 +1,3 @@
-/**
- * XP Management (toolbar tab, GMs only): the player characters the GMs added, with their total,
- * available and spent XP; add, reduce or set XP for selected characters with a reason (logged on the
- * character and in the XP Ledger journal); per character, Adjust XP (available only, like the sheet's)
- * and its XP log, read-only. All data is in the world (see xp-ops.js), so every GM sees and changes
- * the same; this window only remembers which rows are open or selected.
- */
-
 import { SceneSpaceApp } from "../ui/scene-space.js";
 import { displaySrc } from "../thumbnails/thumbnails.js";
 import { CHANGE_MODES, actionLabel, changeLabel, entryDelta, signed } from "./xp-core.js";
@@ -45,7 +37,6 @@ export class XPManagerApp extends SceneSpaceApp {
         body: { template: TEMPLATE, scrollable: [".azxp-scroll"] }
     };
 
-    /** Window state only (per GM): selection, open logs, the change being typed. */
     selected = new Set();
     expanded = new Set();
     draft = { mode: "add", amount: 0, reason: "" };
@@ -122,7 +113,6 @@ export class XPManagerApp extends SceneSpaceApp {
             this.selected = event.target.checked ? new Set(readRoster().filter(id => game.actors.has(id))) : new Set();
             this.render();
         });
-        // The change being typed survives re-renders caused by other GMs' changes.
         for (const field of root.querySelectorAll("[data-azxp-field]")) {
             field.addEventListener("change", () => {
                 const key = field.dataset.azxpField;
@@ -150,10 +140,6 @@ export class XPManagerApp extends SceneSpaceApp {
         this.draft = { mode: value("mode"), amount: Number(value("amount")) || 0, reason: value("reason").trim() };
         return this.draft;
     }
-
-    /* -------------------------------------------- */
-    /*  Actions                                     */
-    /* -------------------------------------------- */
 
     static async #onApply() {
         const { mode, amount, reason } = this.#readForm();

@@ -1,6 +1,3 @@
-/* Performance monitor panel and report (scripts/perf/perf-monitor.js). */
-
-/* UI Performance window: stats top left, graphs bottom left, assets on the right third. */
 #azecraft-ui-performance .window-content {
     display: grid;
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
@@ -149,10 +146,6 @@
     text-transform: uppercase;
     letter-spacing: 0.06em;
 }
-
-/* -------------------------------------------- */
-/*  Reduce visual effects (body.azecraft-lite)  */
-/* -------------------------------------------- */
 
 body.azecraft-lite #azecraft-mission-dashboard *,
 body.azecraft-lite #azecraft-mission-dashboard *::before,

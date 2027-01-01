@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 
 import { creditsFor, settle } from "../scripts/market/market-accounts.js";
 
-/** A character that only knows its credits; `failAt` makes that update (1 = the first) fail. */
 function character(credits, { failAt = 0 } = {}) {
     const actor = { _source: { system: { stats: { credits: { value: credits } } } }, updates: 0 };
     actor.update = async changes => {

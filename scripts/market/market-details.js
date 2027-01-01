@@ -1,15 +1,9 @@
-/**
- * Market › one entry: the details under its row, a GM's choice of category, and its full sheet.
- */
-
 import { MARKET_CATEGORIES } from "./market-categories.js";
 import { qualitiesText } from "./market-core.js";
 
 const MODULE_ID = "ffg-azecraft-addon";
-/** On an item: the sub-category a GM chose for it. */
 export const CATEGORY_FLAG = "marketCategory";
 
-/** The details under a row: description, qualities, special, and a vehicle's weapons. */
 async function detailsHtml(doc) {
     const escape = foundry.utils.escapeHTML;
     const system = doc.system ?? {};
@@ -37,7 +31,6 @@ async function detailsHtml(doc) {
     return parts.join("") || '<p class="azim-muted">No description.</p>';
 }
 
-/** For GMs: a list to put an item in another sub-category than the one worked out for it. */
 function categoryPicker(doc) {
     const categories = MARKET_CATEGORIES[doc.type];
     if (!game.user.isGM || !categories) return "";
@@ -47,21 +40,17 @@ function categoryPicker(doc) {
     return `<label class="azmk-set-category">Category <select data-azmk-set-category>${options}</select></label>`;
 }
 
-/** (A nested update: the system's items drop dotted flag keys.) */
+// The system's Item.update drops dotted `flags.…` keys, so the update is nested.
 function setCategory(doc, key) {
     return doc.update({ flags: { [MODULE_ID]: key ? { [CATEGORY_FLAG]: key } : { [`-=${CATEGORY_FLAG}`]: null } } });
 }
 
-/** Fill a table cell with an entry's details and, for GMs, its category list. */
 export async function fillDetails(cell, doc) {
     cell.innerHTML = `${await detailsHtml(doc)}${categoryPicker(doc)}`;
     cell.querySelector("[data-azmk-set-category]")?.addEventListener("change", event => setCategory(doc, event.target.value));
 }
 
-/**
- * The document, or for a user who does not own it a read-only copy they may view: everything the
- * Market lists can be opened, without changing the permissions of the world's documents.
- */
+// Foundry sends every world document to every client, so a player can be shown a local copy of one they have no permission for.
 export function viewable(doc) {
     if (doc.isOwner) return doc;
     const { OBSERVER } = CONST.DOCUMENT_OWNERSHIP_LEVELS;

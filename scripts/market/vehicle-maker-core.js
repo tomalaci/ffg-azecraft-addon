@@ -1,12 +1,3 @@
-/**
- * Vehicle Maker rules (pure, unit-tested): the vehicle form's draft, turning it into starwarsffg
- * vehicle Actor data with embedded ship weapons, prefilling it from an existing vehicle or ship
- * weapon, and the price hint from the world's vehicles of the same silhouette.
- *
- * Players' vehicles are created by the active GM's client from a draft (plain values only), so the
- * draft is normalized here and the Actor data is always built by this code, never taken from a client.
- */
-
 import { cleanImagePath, descriptionHtml } from "../item-maker/item-maker-core.js";
 
 export const NAME_MAX = 120;
@@ -17,22 +8,16 @@ export const DURATION_MAX = 40;
 export const MAX_WEAPONS = 12;
 export const MAX_QUALITIES = 20;
 
-/** The system's default vehicle image (actor-ffg.js _preCreate); ship weapons get its weapon image (it has none of their own). */
 export const DEFAULT_VEHICLE_IMAGE = "systems/starwarsffg/images/defaults/actors/vehicle.png";
 export const DEFAULT_WEAPON_IMAGE = "systems/starwarsffg/images/defaults/items/weapon.png";
 
 export const ARCS = ["fore", "aft", "port", "starboard", "dorsal", "ventral"];
-/** Vehicle weapon ranges of the system's Genesys range bands (CONFIG.FFG.vehicle_ranges); the window passes the world's. */
 export const VEHICLE_RANGES = ["Engaged", "Short", "Medium", "Long", "Extreme", "Strategic"];
-/** CONFIG.FFG.sensor_ranges */
 export const SENSOR_RANGES = ["None", "Close", "Short", "Medium", "Long", "Extreme"];
-/** Genesys: vehicles of silhouette 5 and up also have port and starboard defence zones. */
 export const SIDE_ZONES_SILHOUETTE = 5;
-/** The skill new ship weapons roll (copied weapons keep theirs). */
 export const WEAPON_SKILL = "Gunnery";
 
 const ID = /^[A-Za-z0-9]{1,32}$/;
-/** A world ship weapon or one on a world actor: "Item.<id>" or "Actor.<id>.Item.<id>". */
 const SOURCE = /^(Actor\.[A-Za-z0-9]{1,32}\.)?Item\.[A-Za-z0-9]{1,32}$/;
 
 function int(value, { min = 0, max, fallback = 0 }) {
@@ -44,7 +29,6 @@ function text(value, max) {
     return String(value ?? "").replace(/\r\n?/g, "\n").trim().slice(0, max);
 }
 
-/** A one-line text (crew, a weapon's special): no line breaks. */
 function line(value, max) {
     return text(String(value ?? "").replace(/\s*\n\s*/g, " "), max);
 }
@@ -57,16 +41,10 @@ function oneOf(value, list, fallback) {
     return list.includes(value) ? value : fallback;
 }
 
-/* -------------------------------------------- */
-/*  Drafts                                      */
-/* -------------------------------------------- */
-
-/** A blank weapon row. */
 export function emptyWeapon(ranges = VEHICLE_RANGES) {
     return normalizeWeapon({}, ranges);
 }
 
-/** One weapon row, cleaned and clamped. */
 export function normalizeWeapon(raw = {}, ranges = VEHICLE_RANGES) {
     const seen = new Set();
     const qualities = (Array.isArray(raw.qualities) ? raw.qualities : [])
@@ -77,7 +55,6 @@ export function normalizeWeapon(raw = {}, ranges = VEHICLE_RANGES) {
     const fallbackRange = ranges.includes("Short") ? "Short" : ranges[0] ?? "Short";
     return {
         name: text(raw.name, NAME_MAX),
-        // Where the row was copied from (its image is used); checked again on the GM's client.
         source: typeof raw.source === "string" && SOURCE.test(raw.source) ? raw.source : "",
         arcs: Object.fromEntries(ARCS.map(arc => [arc, bool(arcs[arc])])),
         skill: line(raw.skill, 60) || WEAPON_SKILL,
@@ -89,23 +66,15 @@ export function normalizeWeapon(raw = {}, ranges = VEHICLE_RANGES) {
     };
 }
 
-/** A blank vehicle. */
 export function emptyVehicleDraft(options) {
     return normalizeVehicleDraft({}, options);
 }
 
-/**
- * The form's values, cleaned and clamped. Unknown fields are dropped; every field has a value.
- * @param {object} raw
- * @param {object} [options]
- * @param {string[]} [options.ranges]  the world's vehicle weapon ranges
- */
 export function normalizeVehicleDraft(raw = {}, { ranges = VEHICLE_RANGES } = {}) {
     const has = key => raw[key] !== undefined && raw[key] !== "";
     return {
         name: text(raw.name, NAME_MAX),
         img: cleanImagePath(raw.img) ?? "",
-        // The world vehicle it started from (its image may be kept); checked on the GM's client.
         from: typeof raw.from === "string" && ID.test(raw.from) ? raw.from : "",
         spaceShip: bool(raw.spaceShip),
         silhouette: int(raw.silhouette, { max: 10, fallback: 2 }),
@@ -133,7 +102,6 @@ export function normalizeVehicleDraft(raw = {}, { ranges = VEHICLE_RANGES } = {}
     };
 }
 
-/** Whether a vehicle of this silhouette has port and starboard defence. */
 export function hasSideZones(silhouette) {
     return silhouette >= SIDE_ZONES_SILHOUETTE;
 }
@@ -148,30 +116,15 @@ export function validateVehicleDraft(draft) {
     return errors;
 }
 
-/* -------------------------------------------- */
-/*  Actor data                                  */
-/* -------------------------------------------- */
-
 const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const CREW_LINE = /<p>\s*<strong>\s*Crew:?\s*<\/strong>:?\s*([^<]*)<\/p>/i;
 
-/** The vehicle's description: the crew line (the system has no crew text field), then the text. */
+// The system has no text field for the crew, so it goes into the description.
 export function biographyHtml(draft) {
     return (draft.crew ? `<p><strong>Crew:</strong> ${escapeHtml(draft.crew)}</p>` : "") + descriptionHtml(draft.description);
 }
 
-/**
- * Actor data for `Actor.create` from a normalized draft.
- * @param {object} draft  normalizeVehicleDraft output
- * @param {object} options
- * @param {() => string} [options.newId]                  id for each quality copy
- * @param {string|null} [options.folder]
- * @param {object} [options.ownership]
- * @param {Map<string, object>} [options.qualityItems]   property items by id, as plain data (toObject)
- * @param {string} [options.img]                          the vehicle's image (checked by the caller)
- * @param {string[]} [options.weaponImages]               each weapon's image, by row (checked by the caller)
- * @param {object} [options.flags]
- */
+// `img` and `weaponImages` are used as given: the caller checks them.
 export function buildVehicleData(draft, { newId = () => "", folder = null, ownership = undefined, qualityItems = new Map(), img = "", weaponImages = [], flags = {} } = {}) {
     const sides = hasSideZones(draft.silhouette);
     const items = draft.weapons.map((weapon, index) => ({
@@ -185,8 +138,7 @@ export function buildVehicleData(draft, { newId = () => "", folder = null, owner
             crit: { value: weapon.crit },
             range: { value: weapon.range },
             special: { value: weapon.special },
-            // Like dropping a quality on the weapon (as the Item Maker does): the copy keeps the
-            // property's _id and gets its own id.
+            // The system's sheet finds a quality by its `_id`, so the copy keeps the property's.
             itemmodifier: weapon.qualities.map(({ id, rank }) => {
                 const source = qualityItems.get(id);
                 if (!source) return null;
@@ -222,7 +174,7 @@ export function buildVehicleData(draft, { newId = () => "", folder = null, owner
                 consumables: { value: draft.consumables, duration: draft.consumablesDuration }
             }
         },
-        // The system's own token defaults for new vehicles (ActorFFG.create skips them when data has a system).
+        // The system's own defaults, which ActorFFG.create skips when the data has a `system`.
         prototypeToken: { actorLink: true, bar1: { attribute: "stats.hullTrauma" }, bar2: { attribute: "stats.systemStrain" } },
         items,
         ...(folder ? { folder } : {}),
@@ -231,15 +183,10 @@ export function buildVehicleData(draft, { newId = () => "", folder = null, owner
     };
 }
 
-/* -------------------------------------------- */
-/*  Prefill from world documents                */
-/* -------------------------------------------- */
-
 function cleanQualityName(name) {
     return String(name ?? "").toLowerCase().replace(/\(.*?\)/g, " ").replace(/\s+/g, " ").trim();
 }
 
-/** Plain text of a description (paragraphs become empty lines). */
 export function plainDescription(html) {
     return String(html ?? "")
         .replace(/<\/(p|div|h[1-6]|li)>/gi, "\n\n")
@@ -253,10 +200,6 @@ export function plainDescription(html) {
         .trim();
 }
 
-/**
- * A weapon row from a ship weapon's plain data; its qualities are matched by name to `qualities`
- * ({id, name}: the world's properties). `missing` lists the quality names not found.
- */
 export function weaponFromItem(item, { qualities = [], ranges = VEHICLE_RANGES, source = "" } = {}) {
     const byName = new Map(qualities.map(q => [cleanQualityName(q.name), q.id]));
     const missing = [];
@@ -286,14 +229,6 @@ export function weaponFromItem(item, { qualities = [], ranges = VEHICLE_RANGES, 
     };
 }
 
-/**
- * A draft from a vehicle Actor's plain data (toObject), with its ship weapons.
- * @param {object} actor
- * @param {object} [options]
- * @param {{id: string, name: string}[]} [options.qualities]  the world's properties, to match weapon qualities by name
- * @param {string[]} [options.ranges]
- * @param {string} [options.id]  the vehicle's id (kept as `from`)
- */
 export function draftFromVehicle(actor, { qualities = [], ranges = VEHICLE_RANGES, id = "" } = {}) {
     const stats = actor?.system?.stats ?? {};
     const shields = stats.shields ?? {};
@@ -332,14 +267,6 @@ export function draftFromVehicle(actor, { qualities = [], ranges = VEHICLE_RANGE
     }, { ranges });
 }
 
-/* -------------------------------------------- */
-/*  Price hint                                  */
-/* -------------------------------------------- */
-
-/**
- * The prices of priced vehicles of a silhouette: {count, min, max, median}, or null when there are
- * none. `vehicles` are {silhouette, cost}.
- */
 export function silhouettePrices(silhouette, vehicles) {
     const costs = vehicles
         .filter(v => Number(v.silhouette) === silhouette && Number(v.cost) > 0)
@@ -353,7 +280,6 @@ export function silhouettePrices(silhouette, vehicles) {
 
 const credits = n => n.toLocaleString("en-US");
 
-/** The price hint under the price field. */
 export function priceHintText(silhouette, vehicles) {
     const prices = silhouettePrices(silhouette, vehicles);
     const head = `Vehicles of silhouette ${silhouette} in the world`;

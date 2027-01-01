@@ -1,8 +1,3 @@
-/**
- * Tracker window for Reputation (Fame + factions) or Resources (Funds + materials): totals and the
- * adjustment history. Everyone with read access sees them; only GMs adjust or manage entries.
- */
-
 import { MODULE_ID, REASON_MAX_LENGTH, TEMPLATE_ROOT } from "./constants.js";
 import {
     FAME_LABEL,
@@ -119,14 +114,8 @@ export class TrackerApp extends HandlebarsApplicationMixin(ApplicationV2) {
         };
     }
 
-    /* -------------------------------------------- */
-    /*  Adjustments                                 */
-    /* -------------------------------------------- */
-
-    /**
-     * Ask for an adjustment and record it. The event id is fixed for the lifetime of one request,
-     * so re-submitting after an error can never create a duplicate entry.
-     */
+    // One event id per request, created outside the retry loop: submitting again after an error cannot
+    // record the adjustment twice.
     async #requestAdjustment({ target, delta = 1, correcting = null } = {}) {
         if (!game.user.isGM) return;
 
@@ -193,7 +182,6 @@ export class TrackerApp extends HandlebarsApplicationMixin(ApplicationV2) {
                 });
                 return;
             } catch (error) {
-                // Nothing is shown as recorded unless the page was actually created.
                 console.error("Azecraft | Could not record adjustment", error);
                 ui.notifications.error(`Adjustment not recorded: ${error.message}`);
             }
@@ -212,10 +200,6 @@ export class TrackerApp extends HandlebarsApplicationMixin(ApplicationV2) {
         if (!original) return;
         return this.#requestAdjustment({ target: original.target, delta: -original.delta, correcting: original });
     }
-
-    /* -------------------------------------------- */
-    /*  Entries and tracker Journal                 */
-    /* -------------------------------------------- */
 
     static async #askName(title, value = "") {
         const result = await DialogV2.input({

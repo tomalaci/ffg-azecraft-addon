@@ -1,6 +1,3 @@
-/* Power preset editor (scripts/powers/preset-editor.js). The sheet tabs are styled with the sheet
- * theme in character-sheet.css. */
-
 .azecraft-power-preset .azpp {
     display: flex;
     flex-direction: column;
@@ -48,7 +45,6 @@
     text-align: center;
 }
 
-/* −/+ around the count of modifiers that may be added several times (scripts/powers/stepper.js). */
 .az-stepper {
     display: inline-flex;
     flex: none;

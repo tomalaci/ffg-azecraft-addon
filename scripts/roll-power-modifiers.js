@@ -3,12 +3,8 @@ import { MAX_RANKS, baseDifficulty, difficultyLabel, disciplineForSkill, findMod
 const MODULE_ID = "ffg-azecraft-addon";
 const ROLL_OPTIONS_TEMPLATE = `modules/${MODULE_ID}/templates/dice/roll-options-ffg.html`;
 
-/**
- * Power rolls started from the sheet's Biotics / Tech tabs. The system's rollSkill opens the dialog
- * asynchronously and cannot carry extra data, so each power is queued here and claimed, in order,
- * by the next roll dialog for the same actor and discipline (two quick clicks open two dialogs, each
- * with its own power).
- */
+// The system's rollSkill opens its dialog asynchronously and cannot carry extra data: each power waits here
+// for the next dialog of the same actor and discipline.
 const pendingPowers = [];
 const PENDING_POWER_TTL = 5000;
 
@@ -22,22 +18,12 @@ function claimPendingPower(rollBuilder) {
     return index < 0 ? null : pendingPowers.splice(index, 1)[0];
 }
 
-/**
- * Roll a power: the system's skill roll for the power's skill, opened at the power's (or its
- * subtype's) base difficulty with only that power's (and the general) modifiers listed.
- * @param {ActorSheet} sheet  The character sheet rolling (rollSkill reads its data)
- * @param {string} powerId    A power id from the catalog, e.g. "biotic-attack"
- * @param {object} [options]
- * @param {string|null} [options.subtype]    Subtype id (Tech element, construct, ...)
- * @param {string[]} [options.modifiers]     Modifier keys to tick in advance ("<category>:<option>")
- * @param {string} [options.name]            Preset name, shown in the chat flavor
- */
 export async function rollPower(sheet, powerId, { subtype = null, modifiers = [], name = "" } = {}) {
     const power = findPower(powerId);
     const DiceHelpers = game.ffg?.DiceHelpers;
     if (!power || !DiceHelpers?.rollSkill) return;
 
-    // rollSkill finds the skill from the clicked element's ancestors ([data-ability]).
+    // rollSkill reads data-ability from fixed ancestors of the clicked element.
     const holder = document.createElement("div");
     holder.dataset.ability = power.skill;
     const row = holder.appendChild(document.createElement("div"));
@@ -48,16 +34,11 @@ export async function rollPower(sheet, powerId, { subtype = null, modifiers = []
     await DiceHelpers.rollSkill(sheet, { target, currentTarget: target, preventDefault() {} }, null);
 }
 
-/** How a power roll is titled: "Preset — Power (Subtype)". */
 function powerTitle({ power, subtype, name }) {
     const label = subtype ? `${power.label} (${subtype.label})` : power.label;
     return name && name !== power.label ? `${name} — ${label}` : label;
 }
 
-/**
- * Set the pool to the power's base difficulty (keeping anything the system added on top of
- * Average), then tick the preset's modifiers as if clicked.
- */
 function applyPowerRoll(rollBuilder, pending) {
     const pool = rollBuilder.dicePool;
     pool.difficulty = Math.max(0, Number(pool.difficulty ?? 0) + baseDifficulty(pending.power, pending.subtype?.id) - 2);
@@ -163,10 +144,6 @@ function applyModifier(dicePool, modifier) {
     };
 }
 
-/**
- * Apply or remove ranks of a modifier until it is applied `count` times. Each rank's dice changes
- * are kept separately, so removing a rank undoes exactly that rank.
- */
 function setModifierCount(rollBuilder, key, meta, count) {
     const map = rollBuilder._azecraftPowerModifiers;
     const entry = map.get(key) ?? { ...meta, applied: [] };
@@ -176,11 +153,6 @@ function setModifierCount(rollBuilder, key, meta, count) {
     else map.delete(key);
 }
 
-/**
- * Undo a modifier. An upgrade turned Difficulty dice into Challenge dice: turn a Challenge die back
- * only while one is left (the player may have downgraded it by hand meanwhile). Dice that were
- * added or removed outright are removed or added back.
- */
 function removeModifier(dicePool, appliedChanges) {
     const num = key => Number(dicePool[key] ?? 0);
     const applied = key => Number(appliedChanges[key] ?? 0);

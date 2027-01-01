@@ -1,9 +1,3 @@
-/**
- * UI Performance window (toolbar tab, every user): general statistics (top left), graphs of the
- * periodic snapshots (bottom left) and the loaded assets sorted by size (right third). Buttons:
- * Lag now!, Reset, Rescan assets, and a detailed report (download, copy or send to the GM).
- */
-
 import { SceneSpaceApp } from "../ui/scene-space.js";
 import { chartPath, formatBytes, round } from "./perf-core.js";
 import { SNAPSHOT_SETTING, buildReport, currentStats, environment, lagMarks, markLag, onSnapshot, reset, scanAssets, snapshots, support, topTables } from "./perf-collector.js";
@@ -121,7 +115,6 @@ export class UIPerformanceApp extends SceneSpaceApp {
     async _onFirstRender(context, options) {
         await super._onFirstRender(context, options);
         this.#unsubscribe = onSnapshot(() => this.render({ parts: ["stats", "charts"] }));
-        // Filter and snapshot interval inputs (not form submissions).
         this.element.addEventListener("input", event => {
             if (event.target.matches("[data-azpf-filter]")) {
                 this.filter = event.target.value;
@@ -181,7 +174,6 @@ export class UIPerformanceApp extends SceneSpaceApp {
     }
 }
 
-/** Readable summary of a report (report dialog and the chat card). */
 export function summarize(report) {
     const esc = foundry.utils.escapeHTML;
     const s = report.stats;
@@ -221,7 +213,6 @@ async function sendToGM(report) {
 
 export function initPerfWindow() {
     Hooks.once("setup", () => foundry.applications.handlebars.loadTemplates(["stats", "charts", "assets"].map(p => `${TEMPLATE_ROOT}/${p}.hbs`)));
-    // GMs can download reports that players send.
     document.addEventListener("click", event => {
         const button = event.target.closest?.("[data-azpm-download]");
         if (!button) return;

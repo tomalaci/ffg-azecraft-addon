@@ -1,4 +1,3 @@
-/* Manual fog windows (scripts/fog). */
 #azecraft-fog-brush .azfog-brush {
     display: flex;
     flex-direction: column;
@@ -28,7 +27,6 @@
     margin: 0 0 0.5rem;
 }
 
-/* Fixed-height window: the fields scroll, the buttons stay visible. */
 #azecraft-fog-config .window-content {
     overflow: hidden;
 }
@@ -40,7 +38,6 @@
     padding-right: 0.25rem;
 }
 
-/* Scene control icon: an eye peeking out from behind a cloud. */
 #scene-controls .azfog-control {
     position: relative;
 }
@@ -49,7 +46,6 @@
     position: relative;
     z-index: 1;
     transform: translate(-14%, 14%);
-    /* A dark edge separates the cloud from the eye behind it. */
     -webkit-text-stroke: 2px #0b1220;
     paint-order: stroke fill;
 }

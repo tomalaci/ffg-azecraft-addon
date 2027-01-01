@@ -1,13 +1,6 @@
-/**
- * What the system stores on an item only when its sheet is saved, for items made by a script (pure,
- * unit-tested). Without it, armour gives no soak or defence when worn, and weapons and armour don't
- * count towards the character's encumbrance.
- */
-
-/** The Active Effect with what an item's own numbers do to the character carrying it. */
 const INHERENT = "(inherent)";
 const TYPES = new Set(["weapon", "armour", "gear"]);
-const ADD = 2; // CONST.ACTIVE_EFFECT_MODES.ADD
+const ADD = 2;
 
 const number = value => Number(value) || 0;
 
@@ -22,8 +15,9 @@ function inherentChanges(type, system = {}) {
 }
 
 /**
- * Item data (plain) with an inherent effect and a stored encumbrance that match its numbers. A new
- * effect is off, as on any item that is not equipped; the system turns it on when the item is.
+ * The system stores an item's inherent effect and adjusted encumbrance only when its sheet is saved;
+ * without them armour gives no soak or defence and encumbrance isn't counted. It enables the effect
+ * when the item is equipped.
  */
 export function completeItemData(data) {
     const { type, system, effects = [] } = data;

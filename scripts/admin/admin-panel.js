@@ -1,16 +1,3 @@
-/**
- * Admin Panel (toolbar tab, GMs only): bulk fixes and an asset manager, each with a pre-flight
- * summary and a confirmation before anything changes.
- *
- * - Quick actions: replace Star Wars placeholder art; make lightweight copies of squad portraits;
- *   give NPC weapons the properties their descriptions list (weapon-props.js).
- * - Assets: browse the user data folders; per file size and how many documents use it; convert
- *   images to WebP (Name.optimized.webp) or copy files to another folder, relinking every document.
- * - Large files: every file over a size (default 5 MB) under a folder, largest first.
- * - Unused files: files under a folder that no world document, setting or world compendium uses,
- *   to delete by hand on the server (Foundry's API cannot delete files).
- */
-
 import { SceneSpaceApp } from "../ui/scene-space.js";
 import { formatBytes } from "../perf/perf-core.js";
 import { decodePath, extension, isConvertible, isImage, isUnusedCandidate } from "./asset-core.js";
@@ -87,7 +74,6 @@ export class AdminPanelApp extends SceneSpaceApp {
     listing = null;
     sizes = new Map();
     refCounts = null;
-    /** The reference count being worked out for the Assets tab (it renders without waiting). */
     #counting = null;
     selected = new Set();
     large = null;
@@ -167,7 +153,6 @@ export class AdminPanelApp extends SceneSpaceApp {
         };
     }
 
-    /** Count which documents use each file in the background (compendiums take seconds the first time), then re-render. */
     #countReferences() {
         if (this.refCounts || this.#counting) return;
         const run = this.#counting = referenceIndex().then(counts => {
@@ -181,7 +166,6 @@ export class AdminPanelApp extends SceneSpaceApp {
         });
     }
 
-    /** Fetch file sizes in the background, then re-render once. */
     async #fillSizes(files) {
         const missing = files.filter(file => !this.sizes.has(file));
         if (!missing.length) return;
@@ -229,10 +213,6 @@ export class AdminPanelApp extends SceneSpaceApp {
             this.render();
         });
     }
-
-    /* -------------------------------------------- */
-    /*  Actions                                     */
-    /* -------------------------------------------- */
 
     static #onTab(event, target) {
         this.tab = target.dataset.tab;
@@ -300,7 +280,6 @@ export class AdminPanelApp extends SceneSpaceApp {
     }
 
     static #onOpen(event, target) {
-        // A file opens the folder it is in.
         const path = target.dataset.path;
         this.path = extension(path) && /\.[a-z0-9]{2,5}$/i.test(path) ? path.split("/").slice(0, -1).join("/") : path;
         this.selected.clear();

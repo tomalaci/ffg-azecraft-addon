@@ -1,27 +1,8 @@
-/**
- * Mission ledgers: module-managed Journals, one per ledger, whose pages are a tab's entries.
- *
- * Ledgers live in a "Mission Dashboard" Journal folder with one subfolder per tab, so existing
- * campaign Journals are never touched. Folders and ledgers are recognised by module flags, not by
- * name, so GMs can rename or move them freely.
- */
-
 import { LEDGER_ROOT_FOLDER_NAME, MISSION_PANELS, MODULE_ID, OWNERSHIP } from "./constants.js";
 
 export const LEDGER_FLAG = "missionLedger";
 export const FOLDER_FLAG = "dashboardFolder";
 
-/* -------------------------------------------- */
-/*  Pure helpers                                */
-/* -------------------------------------------- */
-
-/**
- * Choose which ledger a tab shows. Pure.
- * @param {string[]} visible     Ledger UUIDs the viewer may see, oldest first
- * @param {string|null} fallback The configured default ledger
- * @param {string|null} choice   The viewer's own selection, if any
- * @returns {string|null}
- */
 export function chooseLedger(visible, fallback, choice = null) {
     if (choice && visible.includes(choice)) return choice;
     if (fallback && visible.includes(fallback)) return fallback;
@@ -32,34 +13,23 @@ export function ledgerPanel(entry) {
     return entry?.flags?.[MODULE_ID]?.[LEDGER_FLAG]?.panel ?? null;
 }
 
-/* -------------------------------------------- */
-/*  Reads                                       */
-/* -------------------------------------------- */
-
 function createdTime(document) {
     return document._stats?.createdTime ?? 0;
 }
 
-/** All ledgers of a tab, oldest first. */
 export function ledgersFor(panelKey) {
     return game.journal
         .filter(entry => ledgerPanel(entry) === panelKey)
         .sort((a, b) => createdTime(a) - createdTime(b) || a.name.localeCompare(b.name));
 }
 
-/** Ledgers a user may switch to: GMs see all; players need at least Limited on the Journal. */
 export function visibleLedgers(panelKey, user) {
     return ledgersFor(panelKey).filter(entry => user.isGM || entry.testUserPermission(user, OWNERSHIP.LIMITED));
 }
 
-/** Entry pages of a ledger, oldest first. */
 export function ledgerPages(entry) {
     return entry ? entry.pages.contents.slice().sort((a, b) => a.sort - b.sort) : [];
 }
-
-/* -------------------------------------------- */
-/*  Writes (GM only)                            */
-/* -------------------------------------------- */
 
 function assertGM() {
     if (!game.user?.isGM) throw new Error("Only a GM can manage mission ledgers.");
@@ -69,11 +39,6 @@ function findFolder(kind) {
     return game.folders.find(folder => folder.type === "JournalEntry" && folder.flags?.[MODULE_ID]?.[FOLDER_FLAG] === kind) ?? null;
 }
 
-/**
- * Make sure the "Mission Dashboard" folder and its subfolders (one per tab, plus Trackers) exist.
- * Idempotent.
- * @returns {Promise<Record<string, Folder>>} subfolders by tab key, plus `trackers`
- */
 export async function ensureLedgerFolders() {
     assertGM();
 
@@ -87,7 +52,6 @@ export async function ensureLedgerFolders() {
         });
     }
 
-    // One subfolder per mission tab, plus "Trackers" for the Reputation and Resources Journals.
     const subfolders = [...MISSION_PANELS.map(panel => ({ key: panel.key, name: panel.folderName })), { key: "trackers", name: "Trackers" }];
     const folders = {};
     for (const [index, sub] of subfolders.entries()) {
@@ -103,7 +67,6 @@ export async function ensureLedgerFolders() {
     return folders;
 }
 
-/** Page data for the next entry of a ledger, placed after its current last page. */
 function nextPageData(panel, entry) {
     const pages = ledgerPages(entry);
     return {
@@ -114,12 +77,6 @@ function nextPageData(panel, entry) {
     };
 }
 
-/**
- * Create a ledger for a tab, with its first (empty) entry.
- * @param {string} panelKey
- * @param {string} name
- * @param {{playersCanRead?: boolean}} [options]
- */
 export async function createLedger(panelKey, name, { playersCanRead = true } = {}) {
     assertGM();
 
@@ -139,7 +96,6 @@ export async function createLedger(panelKey, name, { playersCanRead = true } = {
     });
 }
 
-/** Append a new, empty entry page to a ledger and return it. */
 export async function createLedgerEntry(ledgerUuid) {
     assertGM();
 

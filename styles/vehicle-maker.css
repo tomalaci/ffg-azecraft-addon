@@ -1,6 +1,3 @@
-/* Vehicle Maker, a view of the Market window (scripts/market/vehicle-maker.js). It reuses the Item
-   Maker's form pieces (azim-*, styles/item-maker.css); its own pieces are below. */
-
 .azmk-vehicle {
     display: flex;
     flex: 1;
@@ -40,7 +37,6 @@
 
 .azvm-note.azim-full { align-self: start; }
 
-/* Compact icon picker (opens under the name) */
 .azvm-picker {
     display: flex;
     flex-direction: column;
@@ -64,7 +60,6 @@
     color: #ffd2a8 !important;
 }
 
-/* Weapons */
 .azvm-weapons {
     display: flex;
     flex-direction: column;

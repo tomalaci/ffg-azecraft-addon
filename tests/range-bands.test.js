@@ -80,15 +80,11 @@ test("distance to a polygon is 0 inside and to the nearest edge outside", () => 
 test("cells get the nearest band they fit in or touch", () => {
     const center = { x: 50, y: 50 };
     const radii = [150, 650];
-    // The square right of the token: its far corners are ~158 px away, its near edge 50 px.
     const right = square(150, 50);
     assert.equal(cellBand(right, center, radii, "full"), 1);
     assert.equal(cellBand(right, center, radii, "partial"), 0);
-    // A square whose far corner is exactly on the first ring is inside it.
     assert.equal(cellBand(square(50, 50), center, [Math.hypot(50, 50)], "full"), 0);
-    // A square only touching the ring (no overlap) is not shaded.
     assert.equal(cellBand(square(250, 50), center, [150], "partial"), -1);
-    // Beyond the last ring, or shading off: none.
     assert.equal(cellBand(square(2000, 50), center, radii, "partial"), -1);
     assert.equal(cellBand(right, center, radii, "none"), -1);
 });

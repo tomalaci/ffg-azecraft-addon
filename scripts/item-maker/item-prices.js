@@ -1,14 +1,3 @@
-/**
- * Item Maker price table (pure, unit-tested): what each stat point and item property adds to an
- * item's price, the price of a draft worked out from it, what crafting the item takes, and design
- * warnings (property ratings outside the recommended ranks).
- *
- * The defaults follow the Genesys Core weapon and armour design guidance and the Mass Effect
- * crafting rules, checked against the prices of the world's weapons and armour; GMs change them in
- * the Item Maker's price table (world setting).
- */
-
-/** Rows of the price table, by section. `unit` explains the value in the table. */
 export const PRICE_SECTIONS = [
     {
         key: "weapon",
@@ -63,12 +52,6 @@ export const PRICE_SECTIONS = [
     }
 ];
 
-/**
- * Default property prices by name (lower case, without "(active)"/"(passive)"): a flat amount plus
- * an amount per rank. Drawbacks are negative. Cumbersome and Unwieldy 1 do nothing, so they only
- * lower the price from rank 2. `min`/`max`: the recommended ranks (0: no limit); outside them the
- * form warns (e.g. Stun above 4 can stun a target for the whole fight).
- */
 export const PROPERTY_DEFAULTS = {
     "accurate": { flat: 0, perRank: 250, min: 1, max: 2 },
     "auto-fire": { flat: 300, perRank: 0 },
@@ -104,7 +87,6 @@ export const PROPERTY_DEFAULTS = {
 const ROWS = PRICE_SECTIONS.flatMap(section => section.rows);
 const AMOUNT_MAX = 9999999;
 
-/** A property's key in the table: its name in lower case without a trailing "(active)"-style note. */
 export function propertyKey(name) {
     return String(name ?? "").toLowerCase().replace(/\s*\([^)]*\)\s*$/, "").replace(/\s+/g, " ").trim();
 }
@@ -114,10 +96,6 @@ function amount(value, fallback, { min = -AMOUNT_MAX, max = AMOUNT_MAX } = {}) {
     return value !== "" && value !== null && Number.isFinite(number) ? Math.min(max, Math.max(min, number)) : fallback;
 }
 
-/**
- * The price table with every value filled in: stored values where valid, defaults elsewhere.
- * @returns {{values: Record<string, number>, properties: Record<string, {flat: number, perRank: number}>}}
- */
 export function normalizeTable(raw = {}) {
     const values = {};
     for (const row of ROWS) {
@@ -141,13 +119,11 @@ export function normalizeTable(raw = {}) {
     return { values, properties };
 }
 
-/** A property's default row: from PROPERTY_DEFAULTS, else the "any other property" price, no rank limits. */
 export function propertyFallback(key, values) {
     const known = PROPERTY_DEFAULTS[key];
     return { flat: 0, perRank: values.otherProperty, min: 0, max: 0, ...known };
 }
 
-/** What a property adds: from the table, else the "any other property" price per rank. */
 export function propertyPrice(name, rank, table) {
     const entry = table.properties[propertyKey(name)];
     if (entry) return entry.flat + entry.perRank * rank;
@@ -167,11 +143,6 @@ function pointsPrice(points, keys, values) {
 
 const MELEE_SKILLS = new Set(["melee", "brawl"]);
 
-/**
- * The price of a draft, line by line. `properties` are the chosen properties as {name, rank}.
- * Stats count for weapons and armour; every type counts its base price and properties.
- * @returns {{lines: {label: string, amount: number}[], total: number}}
- */
 export function priceBreakdown(draft, table, properties = []) {
     const { values } = table;
     const lines = [];
@@ -203,11 +174,6 @@ export function priceBreakdown(draft, table, properties = []) {
     return { lines, total: Math.max(0, total) };
 }
 
-/**
- * Design warnings from the Genesys weapon design guidance, as sentences: property ranks outside the
- * recommended ranks, too many properties, Pierce with Breach, and critical ratings of 1 or 6. They
- * never block making the item.
- */
 export function designWarnings(draft, table, properties = []) {
     const warnings = [];
     for (const { name, rank } of properties) {
@@ -228,12 +194,6 @@ export const DIFFICULTIES = ["Simple", "Easy", "Average", "Hard", "Daunting", "F
 const COMPUTER_SKILLS = new Set(["tech", "biotics"]);
 export const CRAFT_SKILLS = ["Mechanics", "Computers", "Medicine"];
 
-/**
- * What crafting the item takes (Mass Effect crafting rules): materials as a share of the price
- * (used up whether the check succeeds or not), a check whose difficulty is half the rarity rounded
- * up, the skill (Computers for omni-tools and amps, otherwise Mechanics, unless chosen), and the time
- * (encumbrance 1 or less: 1 hour plus 1 per rarity; otherwise days), shorter with a fabricator.
- */
 export function craftingPlan(draft, table, total) {
     const { values } = table;
     const dice = Math.min(DIFFICULTIES.length - 1, Math.ceil(draft.rarity / 2));
@@ -253,19 +213,16 @@ export function craftingPlan(draft, table, total) {
     };
 }
 
-/** The "Warnings" part of the item description: the design warnings when it was made, escaped. */
 export function warningsHtml(warnings) {
     if (!warnings.length) return "";
     const escape = value => String(value).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
     return `<h3>Warnings</h3><ul>${warnings.map(text => `<li>${escape(text)}</li>`).join("")}</ul><p><em>Outside the book's design guidance; check with the GM before using it.</em></p>`;
 }
 
-/** "3 days" / "1 hour". */
 export function duration(amount, unit) {
     return `${amount} ${unit}${amount === 1 ? "" : "s"}`;
 }
 
-/** The "Crafting" part of the item description. */
 export function craftingHtml(plan) {
     const format = value => value.toLocaleString("en-US");
     return `<h3>Crafting</h3><ul><li>Materials: ${format(plan.materials)} credits (used up whether the check succeeds or not)</li>`
@@ -273,7 +230,6 @@ export function craftingHtml(plan) {
         + `<li>Time: ${duration(plan.time, plan.unit)} (${duration(plan.fabricator, plan.unit)} with a fabricator)</li></ul>`;
 }
 
-/** The "Price" part of the item description: each line and the total, escaped. */
 export function priceHtml({ lines, total }, { maker = "" } = {}) {
     if (!lines.length) return "";
     const escape = value => String(value).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);

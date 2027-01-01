@@ -1,10 +1,3 @@
-/**
- * GM configuration: this Scene's options (show the dashboard here, fit into the frame on open) and
- * the squads (members, default ledgers per tab, People of Note). Edits a working copy of all squads;
- * saving writes them in one go and refuses (with an explicit overwrite choice) if someone else saved
- * squads in the meantime. The active squad is changed from the dashboard header, not here.
- */
-
 import {
     MAX_SLOT_COUNT,
     MISSION_PANELS,
@@ -93,16 +86,13 @@ export class DashboardConfigApp extends HandlebarsApplicationMixin(ApplicationV2
         this.#reload();
     }
 
-    /** This Scene's own options. */
     shown = true;
     fitOnOpen = false;
 
-    /** Working copy of every squad, the one being edited, and the fingerprint of what was stored. */
     squads = [];
     editingId = null;
     fingerprint = null;
 
-    /** The squad the form currently edits. */
     get draft() {
         return this.squads.find(squad => squad.id === this.editingId) ?? this.squads[0];
     }
@@ -167,7 +157,6 @@ export class DashboardConfigApp extends HandlebarsApplicationMixin(ApplicationV2
                 name: `${ledger.name} (${ledgerPages(ledger).length} ${ledgerPages(ledger).length === 1 ? "entry" : "entries"})`
             }));
 
-            // A default that was deleted stays visible rather than being silently dropped.
             if (selected && !options.some(o => o.uuid === selected)) options.unshift({ uuid: selected, name: "Missing ledger" });
 
             const ledger = resolve(selected) ?? ledgers[0] ?? null;
@@ -237,12 +226,9 @@ export class DashboardConfigApp extends HandlebarsApplicationMixin(ApplicationV2
     async _onFirstRender(context, options) {
         await super._onFirstRender(context, options);
 
-        // The form element persists across renders, so this delegated listener is attached once.
-        // Keep the working copy in step with the form so row actions never lose typed values.
         this.element.addEventListener("change", event => {
             this.#readForm();
             if (event.target.name === "editSquad") {
-                // The form's fields were read into the previous squad's copy; now show the other squad.
                 this.editingId = event.target.value;
                 this.render();
             } else if (event.target.matches("select")) {
@@ -251,7 +237,6 @@ export class DashboardConfigApp extends HandlebarsApplicationMixin(ApplicationV2
         });
     }
 
-    /** Copy current form values into the working copy. */
     #readForm() {
         const data = foundry.utils.expandObject(new foundry.applications.ux.FormDataExtended(this.element).object);
         this.shown = Boolean(data.shown);
@@ -277,10 +262,6 @@ export class DashboardConfigApp extends HandlebarsApplicationMixin(ApplicationV2
             });
         }
     }
-
-    /* -------------------------------------------- */
-    /*  Actions                                     */
-    /* -------------------------------------------- */
 
     static #onAddSlot() {
         this.#readForm();
@@ -326,7 +307,6 @@ export class DashboardConfigApp extends HandlebarsApplicationMixin(ApplicationV2
         [list[index], list[to]] = [list[to], list[index]];
     }
 
-    /** Create a ledger for a tab and make it the default in the form (applied on save). */
     static async #onNewLedger(event, target) {
         this.#readForm();
         const panel = MISSION_PANELS.find(p => p.key === target.dataset.panel);
@@ -446,4 +426,3 @@ export class DashboardConfigApp extends HandlebarsApplicationMixin(ApplicationV2
         DashboardConfigApp.#instances.delete(this.scene.id);
     }
 }
-

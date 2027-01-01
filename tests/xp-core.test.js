@@ -27,7 +27,6 @@ test("changeLogEntry writes the system's XP log format", () => {
     assert.deepEqual(changeLogEntry({ delta: 5, total: 105, available: 20 }, " Session 12 ", now), {
         action: "granted", id: undefined, xp: { cost: 5, available: 20, total: 105 }, date: "2026-09-29", description: "Session 12"
     });
-    // A GM reduction is a (negative) grant, not spending.
     assert.equal(changeLogEntry({ delta: -3, total: 97, available: 12 }, "Correction", now).action, "granted");
 });
 
@@ -58,21 +57,17 @@ test("labels", () => {
 const entry = (action, cost, description = "") => ({ action, xp: { cost }, description });
 
 test("xpStatus: spending recorded with the sheet's Adjust XP (it lowered the stored total too)", () => {
-    // Veylan Thar: species grant 95, "Character Creation" −90; stored total and available 5.
     const veylan = [entry("adjusted", -90, "Character Creation"), entry("granted", 95, "received species Drell")];
     assert.deepEqual(xpStatus({ total: 5, available: 5 }, veylan), { total: 95, available: 5, spent: 90, storedTotal: 5, needsRepair: true });
-    // Moyra Zoreaux: species grant 80, spent all of it; stored total and available 0.
     const moyra = [entry("adjusted", -80, "Intellect 2->3 (30), ..."), entry("granted", 80, "received species Asari")];
     assert.deepEqual(xpStatus({ total: 0, available: 0 }, moyra), { total: 80, available: 0, spent: 80, storedTotal: 0, needsRepair: true });
 });
 
 test("xpStatus: correct data needs no repair", () => {
     assert.deepEqual(xpStatus({ total: 100, available: 100 }, [entry("granted", 100)]), { total: 100, available: 100, spent: 0, storedTotal: 100, needsRepair: false });
-    // System purchases (Active Effects lower available, total intact) and a refund.
     const log = [entry("refunded", 10), entry("purchased", 10), entry("purchased", 25), entry("granted", 100)];
     assert.equal(spentFromLog(log), 25);
     assert.deepEqual(xpStatus({ total: 100, available: 75 }, log), { total: 100, available: 75, spent: 25, storedTotal: 100, needsRepair: false });
-    // Spending that was never logged still shows as total − available.
     assert.equal(xpStatus({ total: 100, available: 60 }, []).spent, 40);
 });
 
@@ -87,16 +82,13 @@ test("spentFromLog: a positive Adjust XP gives spent XP back", () => {
 const logged = (action, cost, total, description = "") => ({ action, xp: { cost, total }, description });
 
 test("spentFromLog: old Adjust XP entries that gave XP (total rose by the amount) are not spending", () => {
-    // Given 80, spent 80 with the old dialog (total 0), then "DM gave me 25" with it (total 25).
     const log = [logged("adjusted", 25, 25, "DM gave me 25 xp"), logged("adjusted", -80, 0, "spent"), logged("granted", 80, 80, "species")].map(e => ({ ...e }));
     assert.equal(spentFromLog(log), 80);
     assert.deepEqual(xpStatus({ total: 25, available: 25 }, log), { total: 105, available: 25, spent: 80, storedTotal: 25, needsRepair: true });
-    // The very first entry giving XP (no earlier total).
     assert.equal(spentFromLog([logged("adjusted", 95, 95, "Character")]), 0);
 });
 
 test("spentFromLog: a give-back keeps the total, so it still reduces spending", () => {
-    // Addon's Adjust XP: total unchanged (95) while available goes back up by 10.
     const log = [logged("adjusted", 10, 95, "undo"), logged("adjusted", -90, 5, "spent (old dialog)"), logged("granted", 95, 95)];
     assert.equal(spentFromLog(log), 80);
 });

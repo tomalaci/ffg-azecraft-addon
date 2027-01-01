@@ -1,14 +1,3 @@
-/**
- * Ammunition upgrades on weapons (see ammo-catalog.js for the rules).
- *
- * - The consumables are the world's ammo gear items ("Incendiary Ammo", "AP Ammo", ...), matched by
- *   name. Applying one to a weapon uses one up; a GM may also apply ammo nobody carries.
- * - The applied ammo is a flag on the weapon (`ammo: {type}`), not an attachment, so it costs no
- *   hardpoints. It stays until someone clicks "Run out" (the GM's ⚙⚙⚙ / Despair call).
- * - The weapon's quality summary, which the item sheet and the roll chat card show, includes the
- *   ammo's quality at the rules' rating (e.g. Burn 2, or +1 to an existing Burn).
- */
-
 import { AMMO_TYPES, ammoForItemName, findAmmo, qualityKey, withAmmoQualities } from "./ammo-catalog.js";
 
 const MODULE_ID = "ffg-azecraft-addon";
@@ -18,11 +7,8 @@ const PATCHED = Symbol("azecraftAmmo");
 
 const { DialogV2 } = foundry.applications.api;
 
-/**
- * Write the weapon's ammo flag. starwarsffg's ItemBaseFFG.update adds `flags: {}` to any update
- * without a top-level `flags` key, which wipes dotted flag keys (so setFlag/unsetFlag do nothing
- * on its items); a nested `flags` object survives.
- */
+// Not setFlag/unsetFlag: starwarsffg's ItemBaseFFG.update adds `flags: {}` to updates without a top-level
+// `flags` key, which wipes their dotted flag keys.
 function writeAmmo(weapon, type) {
     const value = type ? { [FLAG]: { type } } : { [`-=${FLAG}`]: null };
     return weapon.update({ flags: { [MODULE_ID]: value } });
@@ -32,7 +18,6 @@ export function appliedAmmo(weapon) {
     return weapon?.type === "weapon" ? findAmmo(weapon.getFlag(MODULE_ID, FLAG)?.type) : null;
 }
 
-/** Quality items in the world by qualityKey, so an added quality links to its description. */
 function knownQualities() {
     const known = {};
     for (const item of game.items) {
@@ -41,7 +26,6 @@ function knownQualities() {
     return known;
 }
 
-/** Ammo gear the actor carries, by ammo type id: [{item, quantity}]. */
 function carriedAmmo(actor) {
     const carried = {};
     for (const item of actor.items) {
@@ -52,7 +36,6 @@ function carriedAmmo(actor) {
     return carried;
 }
 
-/** Wrap the item sheets' quality summary (used by the item sheet and the weapon chat card). */
 function patchQualitySummary() {
     const classes = new Set(Object.values(CONFIG.Item.sheetClasses.weapon ?? {}).map(entry => entry.cls));
     for (const cls of classes) {
@@ -72,7 +55,6 @@ function patchQualitySummary() {
     }
 }
 
-/** The weapon's rating for the ammo's quality, from the same summary the chat card uses. */
 async function ratingText(weapon, ammo) {
     try {
         const data = await weapon.sheet.getData();
@@ -118,14 +100,13 @@ async function applyAmmo(actor, weapon) {
     const ammo = findAmmo(type);
     if (!ammo) return;
 
-    // Re-read what is carried now (another dialog may have used it up meanwhile).
+    // Read again: another dialog may have used it up while this one was open.
     const source = carriedAmmo(actor)[ammo.id]?.[0] ?? null;
     if (!source && !isGM) {
         ui.notifications.warn(`No ${ammo.label} Ammo left to apply.`);
         return;
     }
 
-    // Load the weapon first: if that fails, nothing is used up.
     const previous = weapon.getFlag(MODULE_ID, FLAG)?.type ?? null;
     await writeAmmo(weapon, ammo.id);
     if (appliedAmmo(weapon)?.id !== ammo.id) {
@@ -177,7 +158,6 @@ function decorateWeaponRows(app, root) {
         line.addEventListener("click", event => {
             const action = event.target.closest("[data-azam]")?.dataset.azam;
             if (!action) return;
-            // The row's own click handler would open the weapon's details.
             event.stopPropagation();
             event.preventDefault();
             if (action === "apply") applyAmmo(actor, weapon);
@@ -187,11 +167,10 @@ function decorateWeaponRows(app, root) {
 }
 
 export function initAmmo() {
-    // starwarsffg registers its item sheets late in its own init (after awaits); patch once they exist.
+    // The system registers its sheets after awaits in its init hook, so they may not exist yet at setup.
     Hooks.once("setup", patchQualitySummary);
     Hooks.once("ready", patchQualitySummary);
 
-    // ActorSheet is an Application V1 sheet in starwarsffg 2.0: html is a jQuery object.
     Hooks.on("renderActorSheet", (app, html) => {
         if (!ACTOR_TYPES.has(app.actor?.type)) return;
         const root = app.element?.[0] ?? html?.[0];

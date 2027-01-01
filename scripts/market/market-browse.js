@@ -1,14 +1,3 @@
-/**
- * Market › Browse: every weapon, armour, gear, attachment, vehicle, vehicle weapon and vehicle
- * attachment in the world, with price, rarity and key stats; sortable and filterable, with a rarity
- * guide. Players buy entries for their character (market-shop.js) and sell what it owns
- * (market-sell.js). GMs can drag rows onto sheets, hide folders and single entries from players, and
- * export the list as a journal.
- *
- * Players see what the GMs have not hidden, and can open its sheet, including documents they have no
- * permission for (Foundry sends every world document to every client).
- */
-
 import { MARKET_CATEGORIES, categoryInfo } from "./market-categories.js";
 import { MARKET_TYPES, RARITY_GUIDE, SORT_KEYS, defaultFilters, filterEntries, marketEntry, rarityDifficulty, sortEntries, usesHardpoints } from "./market-core.js";
 import { CATEGORY_FLAG, fillDetails, viewable } from "./market-details.js";
@@ -18,13 +7,10 @@ import { initBuying, openBuyDialog } from "./market-shop.js";
 import { initSelling, openSellDialog } from "./market-sell.js";
 
 const MODULE_ID = "ffg-azecraft-addon";
-/** On an item: a few words for its stats column, such as an armour's special rule. */
 const NOTE_FLAG = "marketNote";
 
-/** Filters and sort order, kept while the window is closed (this client only). */
 const state = { filters: defaultFilters(), sort: "price", direction: "asc" };
 
-/** "Parent › Child" for a folder. */
 function folderPath(folder) {
     const names = [];
     for (let f = folder; f; f = f.folder) names.unshift(f.name);
@@ -35,7 +21,6 @@ function marketDocuments() {
     return [...game.items, ...game.actors].filter(isMarketDocument);
 }
 
-/** The rows this user sees. */
 function marketEntries() {
     const hidden = hiddenIds();
     return marketDocuments()
@@ -58,7 +43,6 @@ function marketEntries() {
         }));
 }
 
-/** Folders that hold something the Market lists for this user, as {id, path, hidden}, sorted by path. */
 function marketFolders() {
     const hidden = hiddenIds();
     const seen = new Map();
@@ -72,7 +56,6 @@ function marketFolders() {
     return [...seen.values()].sort((a, b) => a.path.localeCompare(b.path));
 }
 
-/** What the template shows: every row. apply() then filters and sorts them and marks the active chips and column. */
 export function marketContext(app) {
     const entries = marketEntries();
     app.marketRows = entries;
@@ -84,7 +67,6 @@ export function marketContext(app) {
         canBuy: shopOpen() || game.user.isGM,
         filters: state.filters,
         types: Object.entries(MARKET_TYPES).map(([key, t]) => ({ key, ...t, count: entries.filter(e => e.type === key).length })),
-        // All types' categories; apply() shows those of the selected types.
         categories: Object.entries(MARKET_CATEGORIES).flatMap(([type, list]) => list.map(category => ({
             id: `${type}:${category.key}`,
             plural: category.plural,
@@ -122,26 +104,18 @@ export function marketContext(app) {
     };
 }
 
-/* -------------------------------------------- */
-/*  Filtering in place (no re-render)           */
-/* -------------------------------------------- */
-
-/** A click on a filter chip: only that value (again: none); with Shift or Ctrl, added or taken out. */
 function toggled(values, value, event) {
     if (event.shiftKey || event.ctrlKey || event.metaKey) return values.includes(value) ? values.filter(v => v !== value) : [...values, value];
     return values.length === 1 && values[0] === value ? [] : [value];
 }
 
-/** The rows that pass the filters, in the sort order. */
 function shownRows(app) {
     return sortEntries(filterEntries(app.marketRows, state.filters), state.sort, state.direction);
 }
 
-/** Show the rows that pass the filters, in the sort order, with their count, and mark what is active. */
 function apply(app, root) {
     const tbody = root.querySelector("[data-azmk-rows]");
     if (!tbody) return;
-    // Open details close (their rows would not follow the sorting).
     for (const details of tbody.querySelectorAll("tr.azmk-details")) details.remove();
     for (const row of tbody.querySelectorAll("tr.azmk-row--open")) row.classList.remove("azmk-row--open");
     const rows = new Map([...tbody.querySelectorAll("tr[data-uuid]")].map(row => [row.dataset.uuid, row]));
@@ -192,11 +166,11 @@ export function bindMarket(app, root) {
     bar?.addEventListener("input", event => {
         if (event.target.type !== "checkbox" && event.target.tagName !== "SELECT") read(event.target);
     });
-    // Text and numbers already updated on input; their change (on blur) would close open details.
+    // Text fields also fire `change` on blur; handling it again would close the open details.
     bar?.addEventListener("change", event => {
         if (event.target.type === "checkbox" || event.target.tagName === "SELECT") read(event.target);
     });
-    // Rows drag onto sheets (GMs: dragging gives the item, so players browse only).
+    // Foundry sheets copy a dropped item for free, so only GMs can drag.
     if (game.user.isGM) {
         root.querySelector("[data-azmk-rows]")?.addEventListener("dragstart", event => {
             const row = event.target.closest?.("tr[data-uuid]");
@@ -207,12 +181,7 @@ export function bindMarket(app, root) {
     apply(app, root);
 }
 
-/* -------------------------------------------- */
-/*  Actions                                     */
-/* -------------------------------------------- */
-
 export const MARKET_ACTIONS = {
-    /** Show or hide a row's details. */
     async marketDetails(event, target) {
         const row = target.closest("tr[data-uuid]");
         if (!row) return;
@@ -270,7 +239,6 @@ export const MARKET_ACTIONS = {
     async marketToggleOpen() {
         if (game.user.isGM) await toggleOpen();
     },
-    /** Hide a folder or a single entry from players, or show it again. */
     async marketHide(event, target) {
         if (game.user.isGM) await toggleHidden(target.dataset.hideId);
     },
@@ -278,10 +246,6 @@ export const MARKET_ACTIONS = {
         if (game.user.isGM) await exportPriceList(shownRows(this).filter(entry => !entry.hidden));
     }
 };
-
-/* -------------------------------------------- */
-/*  Setup                                       */
-/* -------------------------------------------- */
 
 export function initMarket(App) {
     const rerender = foundry.utils.debounce(() => {

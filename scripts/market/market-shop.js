@@ -1,12 +1,3 @@
-/**
- * Market › buying: a character's credits for a copy of a Market entry. Gear, weapons and armour go to
- * the character, attachments onto one of its items, vehicle weapons and attachments onto a vehicle the
- * character's player owns, and a vehicle becomes a new Actor that player owns.
- *
- * The active GM's client does the buying (players may not create Actors), one purchase at a time, and
- * checks everything again there: price, credits, hard points, ownership, hidden entries.
- */
-
 import { registerRelay } from "./gm-relay.js";
 import { completeItemData } from "./item-data.js";
 import { announce, creditsFor, escape, money, playersOf, settle, tradersOf, vehiclesOf } from "./market-accounts.js";
@@ -17,29 +8,21 @@ import { fillSelect, tradeDialog } from "./trade-dialog.js";
 
 const MODULE_ID = "ffg-azecraft-addon";
 const FOLDER_FLAG = "marketBoughtFolder";
-/** The system's item helpers (served by Foundry; not resolvable at lint time). */
 const SYSTEM_ITEM_HELPERS = "/systems/starwarsffg/modules/helpers/item-helpers.js";
 
-/* -------------------------------------------- */
-/*  Delivery (GM side)                          */
-/* -------------------------------------------- */
-
-/** A Market entry's data for a new, separate document. */
 function copyOf(doc) {
     const data = doc.toObject();
     for (const key of ["_id", "folder", "sort", "ownership"]) delete data[key];
-    // The book import's mark would let its Undo delete the copy.
+    // The GMs' import macros (not in this repository) set this mark, and their Undo deletes what has it.
     if (data.flags?.[MODULE_ID]) delete data.flags[MODULE_ID].bookImport;
     return data;
 }
 
-/** The same, marked as bought by a character. */
 function boughtCopy(doc, actor) {
     return foundry.utils.mergeObject(copyOf(doc), { flags: { [MODULE_ID]: { [BOUGHT_FLAG]: { character: actor.id } } } });
 }
 
 async function giveItem(doc, actor, { quantity }) {
-    // More of the same gear adds to the stack.
     const carried = doc.type === "gear" && actor.items.find(item => item.type === "gear" && item.name.toLowerCase() === doc.name.toLowerCase());
     if (carried) {
         await carried.update({ "system.quantity.value": ownedQuantity(carried.system) + quantity });
@@ -47,7 +30,7 @@ async function giveItem(doc, actor, { quantity }) {
     }
     const data = completeItemData(copyOf(doc));
     data.system.quantity = { ...data.system.quantity, value: quantity };
-    // Not equipped yet, so its bonuses are off; the system turns them on when it is.
+    // The system enables an item's effects when it is equipped.
     if (["weapon", "armour"].includes(doc.type)) {
         if (data.system.equippable) data.system.equippable.equipped = false;
         for (const effect of data.effects) effect.disabled = true;
@@ -55,7 +38,7 @@ async function giveItem(doc, actor, { quantity }) {
     await actor.createEmbeddedDocuments("Item", [data]);
 }
 
-/** Fit an attachment onto an item, as the system's item sheet does for one dropped there. */
+// The system fits attachments only when one is dropped on the sheet; these are the same steps.
 async function fitAttachment(doc, actor, { targetId }) {
     const item = actor.items.get(targetId);
     const { default: ItemHelpers } = await import(SYSTEM_ITEM_HELPERS);
@@ -83,7 +66,6 @@ async function giveVehicle(doc, actor) {
     return Actor.implementation.create(data);
 }
 
-/** The character's players' vehicles with room for a vehicle weapon or attachment. */
 function vehicleTargets(doc, actor) {
     const needed = usesHardpoints(doc.type) ? Number(doc.system.hardpoints?.value) || 0 : 0;
     return vehiclesOf(actor)
@@ -92,11 +74,6 @@ function vehicleTargets(doc, actor) {
         .sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/**
- * How each kind of delivery (shop-core.js) works. `deliver(doc, actor, { quantity, targetId })` returns
- * the new vehicle, if it makes one. Where the buyer picks what it goes onto, `targets(doc, actor)` lists
- * the choices as [{ id, name, free }], with the field's `label` and what to say when there are `none`.
- */
 const DELIVERIES = {
     character: { deliver: giveItem },
     item: {
@@ -114,7 +91,7 @@ const DELIVERIES = {
     actor: { deliver: giveVehicle }
 };
 
-/** Carry out a purchase for `user` (GM side); nothing in the request is trusted. Returns the text for the buyer. */
+// Runs on the GM's client for a player: nothing in the request is trusted.
 async function purchase({ uuid, actorId, quantity: rawQuantity, targetId, free: rawFree }, user) {
     const doc = await fromUuid(String(uuid ?? ""));
     if (!doc || !isForSale(doc, user)) throw new Error("That is not for sale.");
@@ -140,11 +117,6 @@ async function purchase({ uuid, actorId, quantity: rawQuantity, targetId, free: 
     return { text: `${actor.name} got ${what} ${paid}.`, vehicle: vehicle?.uuid ?? null };
 }
 
-/* -------------------------------------------- */
-/*  Dialog                                      */
-/* -------------------------------------------- */
-
-/** Ask who buys, how many and where it goes; then buy it. */
 export async function openBuyDialog(doc) {
     const { price, rarity, restricted } = marketEntry({ type: doc.type, system: doc.system });
     const delivery = DELIVERIES[deliveryOf(doc.type)];

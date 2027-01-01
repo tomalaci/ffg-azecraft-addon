@@ -1,16 +1,5 @@
-/**
- * Weapon properties from descriptions (Admin Panel, GM): give NPC weapons the properties their
- * descriptions list (see weapon-props-core.js), using the world's property items (Items › Item
- * Properties). Each property is added the way dropping it on the weapon adds it: a copy of the
- * property item in the weapon's `system.itemmodifier`, with its rank.
- *
- * Where a weapon's description is not a quality list (flavour text), the properties of the world
- * weapon item with the same name (the Items catalog) are used, if that one has any.
- */
-
 import { parseQualityList, planWeapon, propertyKey, qualityLabel } from "./weapon-props-core.js";
 
-/** World property items by key; ones in an "Item Properties" folder win over strays. */
 function propertyItems() {
     const byKey = new Map();
     const inPropertyFolder = item => /propert/i.test(item.folder?.name ?? "");
@@ -26,7 +15,6 @@ function qualitiesOf(weapon) {
     return (weapon.system.itemmodifier ?? []).map(mod => ({ key: propertyKey(mod.name), rank: Number(mod.system?.rank) || 1, name: mod.name }));
 }
 
-/** World weapon items (the catalog) with properties, by lower-case name. */
 function catalogWeapons() {
     const byName = new Map();
     for (const item of game.items.filter(i => i.type === "weapon")) {
@@ -36,7 +24,6 @@ function catalogWeapons() {
     return byName;
 }
 
-/** Actor folders to choose from, with their full path; the "NPC Stats" folder first if there is one. */
 export function actorFolders() {
     const path = folder => {
         const parts = [];
@@ -53,12 +40,6 @@ function inFolder(actor, folderId) {
     return false;
 }
 
-/**
- * Check the weapons of the actors in a folder (sub-folders included).
- * @returns {{results: object[], unknown: {actor: string, weapon: string}[], weapons: number, actors: number}}
- *          results: weapons to change, with their plan; unknown: weapons with no properties and no
- *          source for them
- */
 export function scanWeapons(folderId) {
     const properties = propertyItems();
     const known = new Set(properties.keys());
@@ -91,10 +72,6 @@ export function scanWeapons(folderId) {
     return { results, unknown, weapons, actors: actors.length };
 }
 
-/**
- * Apply the plans: add missing property copies and fix ranks (nothing is removed).
- * @returns {Promise<{weapons: number, failed: string[]}>}
- */
 export async function applyWeaponPlans(results) {
     const properties = propertyItems();
     let weapons = 0;
@@ -129,7 +106,6 @@ export async function applyWeaponPlans(results) {
     return { weapons, failed };
 }
 
-/** Readable summary of a plan: "+ Blast 5, Inferior · Vicious 1 → 2". */
 export function describePlan(plan) {
     const parts = [];
     if (plan.add.length) parts.push(`+ ${plan.add.map(q => qualityLabel(q.label, q.rank)).join(", ")}`);
