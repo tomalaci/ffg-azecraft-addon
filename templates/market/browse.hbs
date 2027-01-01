@@ -27,7 +27,7 @@
 
     <div class="azmk-types" role="group" aria-label="Types (Shift-click for several)">
         {{#each types as |t|}}
-        <button type="button" class="azmk-chip {{#if t.active}}azmk-chip--on{{/if}}" data-action="marketType" data-azmk-type="{{t.key}}" aria-pressed="{{t.active}}" data-tooltip="Only {{t.plural}} (Shift-click to add)"><i class="{{t.icon}}" inert></i> {{t.plural}} <span class="azim-muted">{{t.count}}</span></button>
+        <button type="button" class="azmk-chip" data-action="marketType" data-azmk-type="{{t.key}}" aria-pressed="false" data-tooltip="Only {{t.plural}} (Shift-click to add)"><i class="{{t.icon}}" inert></i> {{t.plural}} <span class="azim-muted">{{t.count}}</span></button>
         {{/each}}
         <span class="azmk-folder">
             <select data-azmk-filter="folder" aria-label="Folder">
@@ -56,7 +56,7 @@
                 <tr>
                     {{#each columns as |c|}}
                     {{#if c.key}}
-                    <th scope="col" class="{{#if c.numeric}}azmk-num{{/if}} {{#if c.sorted}}azmk-sorted{{/if}} {{#if c.desc}}azmk-desc{{/if}}" data-azmk-sort="{{c.key}}" aria-sort="{{#if c.sorted}}{{#if c.desc}}descending{{else}}ascending{{/if}}{{else}}none{{/if}}">
+                    <th scope="col" class="{{#if c.numeric}}azmk-num{{/if}}" data-azmk-sort="{{c.key}}" aria-sort="none">
                         <button type="button" data-action="marketSort" {{#if c.tooltip}}data-tooltip="{{c.tooltip}}"{{/if}}>{{c.label}} <i class="fa-solid fa-sort-up azmk-asc-icon" inert></i><i class="fa-solid fa-sort-down azmk-desc-icon" inert></i></button>
                     </th>
                     {{else}}

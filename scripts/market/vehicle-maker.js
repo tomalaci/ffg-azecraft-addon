@@ -10,7 +10,8 @@
  * (vehicle-maker-core.js; nothing a client sends is used as Actor data directly).
  */
 
-import { ask, queueGM, registerRelay, runsLocally } from "./gm-relay.js";
+import { registerRelay, request } from "./gm-relay.js";
+import { isVisibleTo } from "./market-listing.js";
 import { iconRoots, listIcons, propertyItems } from "../item-maker/item-maker.js";
 import { isWithinRoots, searchProperties, similarItems } from "../item-maker/item-maker-core.js";
 import { resolveArt } from "../default-art/default-art-core.js";
@@ -40,8 +41,6 @@ import {
 const MODULE_ID = "ffg-azecraft-addon";
 const FOLDER_FLAG = "vehicleMakerFolder";
 const ACTOR_FLAG = "vehicleMaker";
-/** Ids of folders and single documents (market-browse.js). */
-const HIDDEN_SETTING = "marketHiddenFolders";
 const DEFAULT_ART_SETTING = "defaultActorArt";
 /** Icons shown at once in a folder (the filter narrows the rest). */
 const ICON_LIMIT = 200;
@@ -94,19 +93,9 @@ function setDraft(value) {
     state.draft = normalize(value);
 }
 
-/** Whether a document sits in a Market folder the GMs hide from players (players only). */
-function hiddenFromMe(doc) {
-    if (game.user.isGM) return false;
-    const stored = game.settings.get(MODULE_ID, HIDDEN_SETTING);
-    const hidden = new Set(Array.isArray(stored) ? stored : []);
-    if (hidden.has(doc.id) || hidden.has(doc.parent?.id)) return true;
-    for (let f = doc.folder ?? doc.parent?.folder; f; f = f.folder) if (hidden.has(f.id)) return true;
-    return false;
-}
-
-/** World vehicles to start from (every one, as Foundry sends them all; only their stats are copied). */
+/** World vehicles to start from (every one the GMs don't hide in the Market, as Foundry sends them all; only their stats are copied). */
 function worldVehicles() {
-    return game.actors.filter(actor => actor.type === "vehicle" && !hiddenFromMe(actor)).sort((a, b) => a.name.localeCompare(b.name));
+    return game.actors.filter(actor => actor.type === "vehicle" && isVisibleTo(actor, game.user)).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 /** World ship weapons, then the ones on world vehicles (one per name), to copy into a weapon row. */
@@ -119,7 +108,7 @@ function worldWeapons() {
         return true;
     };
     const byName = (a, b) => a.name.localeCompare(b.name);
-    const items = game.items.filter(item => item.type === "shipweapon" && !hiddenFromMe(item)).sort(byName).filter(pick);
+    const items = game.items.filter(item => item.type === "shipweapon" && isVisibleTo(item, game.user)).sort(byName).filter(pick);
     const embedded = worldVehicles().flatMap(actor => actor.items.filter(item => item.type === "shipweapon")).sort(byName).filter(pick);
     return { items, embedded };
 }
@@ -145,8 +134,7 @@ function defaultPreview() {
 }
 
 function priceHint(silhouette) {
-    const vehicles = game.actors.filter(actor => actor.type === "vehicle" && !hiddenFromMe(actor))
-        .map(actor => ({ silhouette: Number(actor.system?.stats?.silhouette?.value), cost: Number(actor.system?.stats?.cost?.value) }));
+    const vehicles = worldVehicles().map(actor => ({ silhouette: Number(actor.system?.stats?.silhouette?.value), cost: Number(actor.system?.stats?.cost?.value) }));
     return priceHintText(silhouette, vehicles);
 }
 
@@ -205,14 +193,9 @@ async function createFor(rawDraft, user) {
     return Actor.implementation.create(data);
 }
 
-/**
- * Create a vehicle from a draft: on the active GM's client (queued), else through it.
- * @returns {Promise<Actor|null>}
- */
-export async function createVehicle(draftData) {
-    if (runsLocally()) return queueGM(() => createFor(draftData, game.user));
-    // Other GMs go through the active GM too, so two GMs never create the same folder at once.
-    const { uuid } = await ask("vehicleMakerCreate", { draft: draftData });
+/** Create a vehicle from a draft, on the active GM's client. Returns the new Actor. */
+async function createVehicle(draftData) {
+    const { uuid } = await request("vehicleMakerCreate", { draft: draftData });
     return fromUuid(uuid);
 }
 
@@ -544,7 +527,7 @@ export const VEHICLE_ACTIONS = {
 /* -------------------------------------------- */
 
 export function initVehicleMaker(App) {
-    registerRelay("vehicleMakerCreate", (message, user) => queueGM(() => createFor(message.draft ?? {}, user)).then(actor => ({ uuid: actor.uuid })));
+    registerRelay("vehicleMakerCreate", async (message, user) => ({ uuid: (await createFor(message.draft ?? {}, user)).uuid }));
     // Folder listings are fetched again when the window reopens, so new icons show up.
     Hooks.on("closeApplicationV2", app => {
         if (app instanceof App) state.listings.clear();

@@ -93,14 +93,20 @@ and the share. As with buying, a GM must be online, and closing the Market stops
 
 ## Development
 
-`scripts/market/market-categories.js` (sub-categories; flag `marketCategory` for a GM's choice;
-`tests/market-categories.test.js`), `scripts/market/item-data.js` (the inherent effect and encumbrance the system
-stores only when an item's sheet is saved; for bought and made items), `scripts/market/market-core.js` (types, rows, stats lines, filters, sorting, rarity guide, the journal
-HTML; unit-tested in `tests/market.test.js`), `scripts/market/market-browse.js` (the Browse view:
-rows from the world, details, filtering in place without re-rendering, hidden folders in the world
-setting `marketHiddenFolders` (ids of folders and single entries), export; the journal is found by its flag `marketPriceList`),
-`scripts/market/market-shop.js` (buying: dialog and the GM side; world setting `marketOpen`, flags
-`marketBought` on bought vehicles, vehicle parts and fitted attachments, and `marketBoughtFolder` on the vehicles' folder), `scripts/market/market-sell.js` (selling), with their rules in
-`scripts/market/shop-core.js` (`tests/market-shop.test.js`), `scripts/market/gm-relay.js` (requests players relay to the active GM's client, shared by the makers),
-`templates/market/nav.hbs`, `templates/market/browse.hbs`, `styles/market.css`. The window itself is
+In `scripts/market/`:
+
+| File | What |
+| --- | --- |
+| `market-core.js`, `market-categories.js` | Types, rows, stats lines, prices, filters, sorting, rarity guide, the journal HTML; sub-categories. Pure; `tests/market.test.js`, `tests/market-categories.test.js` |
+| `market-listing.js` | What is listed and for whom: world settings `marketHiddenFolders` (ids of folders and single entries) and `marketOpen`, flag `marketBought` |
+| `market-browse.js` | The Browse view: rows from the world, filtering in place without re-rendering, actions |
+| `market-details.js`, `market-export.js` | One entry's details, category choice (flag `marketCategory`) and read-only sheet; the journal export (flag `marketPriceList`) |
+| `shop-core.js` | Rules for buying and selling. Pure; `tests/market-shop.test.js` |
+| `market-accounts.js` | Who trades with what credits; `settle` moves the credits and moves them back if the trade fails (`tests/market-accounts.test.js`) |
+| `trade-dialog.js` | The dialog buying and selling share |
+| `market-shop.js`, `market-sell.js` | Buying (one entry in `DELIVERIES` per kind of delivery; flag `marketBoughtFolder` on the vehicles' folder) and selling |
+| `item-data.js` | The inherent effect and encumbrance the system stores only when an item's sheet is saved; for bought and made items. Pure; `tests/item-data.test.js` |
+| `gm-relay.js` | `registerRelay` and `request`: work the active GM's client does, for the shop and the makers (`tests/gm-relay.test.js`) |
+
+Templates: `templates/market/nav.hbs`, `templates/market/browse.hbs`; styles: `styles/market.css`. The window itself is
 `ItemMakerApp` in `scripts/item-maker/item-maker.js` (id `azecraft-market`).

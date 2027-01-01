@@ -124,13 +124,17 @@ export function hardpointsOf(type, system = {}) {
 /** Whether a type takes up hard points rather than offering them. */
 export const usesHardpoints = type => type === "itemattachment" || type === "shipattachment";
 
+/** The price of an item or vehicle (vehicles keep price and rarity under system.stats). */
+export function priceOf({ type, system = {} }) {
+    return number(type === "vehicle" ? system.stats?.cost?.value : system.price?.value);
+}
+
 /**
  * A Market row from a document's plain data: { uuid, type, name, img, system, folder, category, note },
- * where `category` is the GM's choice, if any, and `note` a few words on what the stats don't show. Vehicles keep price and rarity under system.stats.
+ * where `category` is the GM's choice, if any, and `note` a few words on what the stats don't show.
  */
 export function marketEntry({ uuid, type, name, img, system = {}, folder = "", category = "", note = "" }) {
     const vehicle = type === "vehicle";
-    const price = number(vehicle ? system.stats?.cost?.value : system.price?.value);
     const rarityData = vehicle ? system.stats?.rarity : system.rarity;
     const encumbrance = vehicle ? number(system.stats?.encumbrance?.max) : number(system.encumbrance?.value);
     return {
@@ -139,7 +143,7 @@ export function marketEntry({ uuid, type, name, img, system = {}, folder = "", c
         category: categoryOf({ type, name, folder, system, chosen: category }),
         name: String(name ?? ""),
         img: img ?? "",
-        price,
+        price: priceOf({ type, system }),
         rarity: number(rarityData?.value),
         restricted: Boolean(rarityData?.isrestricted),
         hardpoints: hardpointsOf(type, system),
@@ -183,10 +187,6 @@ const TYPE_ORDER = Object.keys(MARKET_TYPES);
 
 /** Sorted copy; ties fall back to the name. Entries without hard points come last either way. */
 export function sortEntries(entries, key = "price", direction = "asc") {
-    if (key === "hardpoints" && entries.some(entry => entry.hardpoints === null)) {
-        const has = entries.filter(entry => entry.hardpoints !== null);
-        return [...sortEntries(has, key, direction), ...sortEntries(entries.filter(entry => entry.hardpoints === null), "name")];
-    }
     const sign = direction === "desc" ? -1 : 1;
     const byName = (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true });
     const compare = {
@@ -198,7 +198,8 @@ export function sortEntries(entries, key = "price", direction = "asc") {
         encumbrance: (a, b) => a.encumbrance - b.encumbrance,
         folder: (a, b) => a.folder.localeCompare(b.folder, undefined, { sensitivity: "base" })
     }[key] ?? byName;
-    return [...entries].sort((a, b) => sign * compare(a, b) || byName(a, b));
+    const missing = entry => key === "hardpoints" && entry.hardpoints === null;
+    return [...entries].sort((a, b) => missing(a) - missing(b) || sign * compare(a, b) || byName(a, b));
 }
 
 const escapeHtml = text => String(text ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);

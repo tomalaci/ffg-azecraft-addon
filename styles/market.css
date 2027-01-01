@@ -224,22 +224,22 @@
 .azmk-row-actions button:disabled { opacity: 0.4; }
 
 /* Buy and sell dialogs */
-.azmk-buy label {
+.azmk-trade label {
     display: grid;
     grid-template-columns: 90px 1fr;
     align-items: center;
     gap: 8px;
 }
 
-.azmk-buy label.azmk-buy-free { grid-template-columns: auto 1fr; }
+.azmk-trade label.azmk-trade-free { grid-template-columns: auto 1fr; }
 
-.azmk-buy label.azmk-sell-share { grid-template-columns: 90px 1fr 42px; }
-.azmk-sell-share output { text-align: right; font-variant-numeric: tabular-nums; }
+.azmk-trade label.azmk-trade-share { grid-template-columns: 90px 1fr 42px; }
+.azmk-trade-share output { text-align: right; font-variant-numeric: tabular-nums; }
 .azmk-filters .azmk-sell-button { width: auto; margin-left: auto; padding: 0 10px; white-space: nowrap; }
 
-.azmk-buy select { width: 100%; min-width: 0; }
-.azmk-buy-restricted,
-.azmk-buy-problem { color: #ff9b9b; }
+.azmk-trade select { width: 100%; min-width: 0; }
+.azmk-trade-restricted,
+.azmk-trade-problem { color: #ff9b9b; }
 
 .azmk-row--open { background: rgba(255, 157, 66, 0.08); }
 

@@ -14,7 +14,7 @@
  */
 
 import { SceneSpaceApp } from "../ui/scene-space.js";
-import { ask, initGMRelay, queueGM, registerRelay, runsLocally } from "../market/gm-relay.js";
+import { initGMRelay, registerRelay, request } from "../market/gm-relay.js";
 import { completeItemData } from "../market/item-data.js";
 import { MARKET_ACTIONS, bindMarket, initMarket, marketContext } from "../market/market-browse.js";
 import { VEHICLE_ACTIONS, bindVehicleMaker, initVehicleMaker, vehicleContext } from "../market/vehicle-maker.js";
@@ -175,7 +175,7 @@ const privateDirs = new Set();
 
 export async function listIcons(path) {
     if (game.user.can("FILES_BROWSE")) return browse(path);
-    return ask("itemMakerBrowse", { path });
+    return request("itemMakerBrowse", { path });
 }
 
 /** The "Item Maker" Item folder and the creator's folder in it (GM). */
@@ -239,14 +239,9 @@ async function copyPropertyEffects(item, draft, properties) {
     }
 }
 
-/**
- * Create an item from a draft: on the active GM's client (queued), else through it.
- * @returns {Promise<Item|null>}
- */
-export async function createItem(draft) {
-    if (runsLocally()) return queueGM(() => createFor(draft, game.user));
-    // Other GMs go through the active GM too, so two GMs never create the same folder at once.
-    const { uuid } = await ask("itemMakerCreate", { draft });
+/** Create an item from a draft, on the active GM's client. Returns the new Item. */
+async function createItem(draft) {
+    const { uuid } = await request("itemMakerCreate", { draft });
     return fromUuid(uuid);
 }
 
@@ -712,6 +707,6 @@ export function initItemMaker() {
     initMarket(ItemMakerApp);
     initVehicleMaker(ItemMakerApp);
     initGMRelay();
-    registerRelay("itemMakerBrowse", (message, user) => browse(message.path, { forPlayer: !user.isGM }));
-    registerRelay("itemMakerCreate", (message, user) => queueGM(() => createFor(message.draft ?? {}, user)).then(item => ({ uuid: item.uuid })));
+    registerRelay("itemMakerBrowse", (message, user) => browse(message.path, { forPlayer: !user.isGM }), { queued: false });
+    registerRelay("itemMakerCreate", async (message, user) => ({ uuid: (await createFor(message.draft ?? {}, user)).uuid }));
 }
