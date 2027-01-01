@@ -5,22 +5,19 @@ const STILL_CLASS = "azecraft-still";
 
 /** Without a GPU, one frame of the scene can take longer than everything else on the page together. */
 export class CoveredScene {
-    #isCovered;
-    #isBusy;
+    #windows = new Set();
     #timer = null;
     #held = null;
     #drawnAt = 0;
 
-    constructor({ isCovered, isBusy }) {
-        this.#isCovered = isCovered;
-        this.#isBusy = isBusy;
-    }
-
-    start() {
+    add(window) {
+        this.#windows.add(window);
         this.#timer ??= setInterval(() => this.#check(), CHECK_EVERY);
     }
 
-    stop() {
+    remove(window) {
+        this.#windows.delete(window);
+        if (this.#windows.size) return;
         clearInterval(this.#timer);
         this.#timer = null;
         this.#release();
@@ -28,10 +25,11 @@ export class CoveredScene {
 
     #check() {
         const ticker = globalThis.canvas?.app?.ticker;
-        if (!ticker || !this.#isCovered()) return this.#release();
+        const covering = [...this.#windows].filter(window => window.coversScene);
+        if (!ticker || !covering.length) return this.#release();
         if (this.#held?.ticker !== ticker) this.#hold(ticker);
         const now = performance.now();
-        if (document.hidden || (this.#isBusy() && now - this.#drawnAt < LONGEST_PAUSE)) return;
+        if (document.hidden || (now - this.#drawnAt < LONGEST_PAUSE && covering.some(window => window.inUse))) return;
         this.#drawnAt = now;
         ticker.update();
     }
@@ -54,3 +52,5 @@ export class CoveredScene {
         document.body.classList.remove(STILL_CLASS);
     }
 }
+
+export const coveredScene = new CoveredScene();

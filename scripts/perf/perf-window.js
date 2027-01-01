@@ -40,6 +40,10 @@ export class UIPerformanceApp extends SceneSpaceApp {
     filter = "";
     #unsubscribe = null;
 
+    get coversScene() {
+        return false;
+    }
+
     async _preparePartContext(partId, context) {
         context = await super._preparePartContext(partId, context);
         if (partId === "stats") Object.assign(context, this.#statsContext());

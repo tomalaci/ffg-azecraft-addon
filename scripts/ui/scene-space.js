@@ -1,5 +1,9 @@
+import { coveredScene } from "./covered-scene.js";
+
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 const GAP = 10;
+const IN_USE_FOR = 400;
+const USES = ["pointermove", "pointerdown", "wheel", "scroll", "keydown"];
 
 function visibleRect(selector) {
     const node = document.querySelector(selector);
@@ -39,6 +43,15 @@ export class SceneSpaceApp extends HandlebarsApplicationMixin(ApplicationV2) {
     };
 
     #refit = () => this.fit();
+    #usedAt = -Infinity;
+
+    get coversScene() {
+        return this.rendered && !this.minimized && this.element.ownerDocument === document;
+    }
+
+    get inUse() {
+        return performance.now() - this.#usedAt < IN_USE_FOR;
+    }
 
     fit() {
         if (!this.rendered || this.minimized) return;
@@ -59,12 +72,17 @@ export class SceneSpaceApp extends HandlebarsApplicationMixin(ApplicationV2) {
         await super._onFirstRender(context, options);
         window.addEventListener("resize", this.#refit);
         document.addEventListener("azecraft:layout", this.#refit);
+        for (const type of USES) {
+            this.element.addEventListener(type, () => { this.#usedAt = performance.now(); }, { capture: true, passive: true });
+        }
+        coveredScene.add(this);
         this.fit();
     }
 
     _onClose(options) {
         window.removeEventListener("resize", this.#refit);
         document.removeEventListener("azecraft:layout", this.#refit);
+        coveredScene.remove(this);
         super._onClose(options);
     }
 

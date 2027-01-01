@@ -38,13 +38,16 @@ system asks for reduced motion.
 - **Sheets:** starwarsffg rebuilt the whole sheet's data once per skill (35+ times) every time a
   sheet rendered, to draw the skill dice. The addon makes those calls share one result, which makes
   opening sheets and every button on them much faster (`scripts/sheet-patches.js`).
-- **Layouts:** while the window covers the scene, Foundry draws the scene only four times a second,
-  and once every two seconds while you move the mouse over the layout or someone uses the laser
-  pointer. Without a graphics card, one frame of the scene can cost more than everything else on the
-  page. The dashboard's moving lights and the "paused" sign stand still too. Everything resumes when
-  you close or minimize the window. The window is not see-through, so the browser doesn't have to
-  blend it with the scene. Your own laser pointer is a mouse cursor, so it has no delay
-  (`scripts/area-layout/covered-scene.js`, `laser-dots.js`).
+- **Large windows:** while Layouts, Market, XP Management, Desire Tracker or the Admin Panel covers
+  the scene, Foundry draws the scene only four times a second, and once every two seconds while you
+  use the window (or, in Layouts, while someone uses the laser pointer). Without a graphics card, one
+  frame of the scene can cost more than everything else on the page. The dashboard's moving lights
+  and the "paused" sign stand still too. Everything resumes when you close or minimize the window.
+  These windows are not see-through, so the browser doesn't have to blend them with the scene. The
+  UI Performance window doesn't slow the scene, because it measures it; with another large window
+  open behind it, it shows that window's low canvas frame rate (`scripts/ui/covered-scene.js`).
+- **Layouts:** your own laser pointer is a mouse cursor, so it has no delay
+  (`scripts/area-layout/laser-dots.js`).
 - **Animations** only move layers (no repainting), and pause while hidden.
 
 ## For developers

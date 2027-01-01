@@ -84,6 +84,6 @@ between browsers and not stored.
 `scripts/area-layout/` holds the rules in `layout-core.js` (rooms, layers (`decks` in the code), links, what players
 see), `box-view.js` (3D projection, drawing order, pointers), `plan-view.js` (zoom) and `room-plan.js` (squares,
 doors, walls), tested in `tests/area-layout.test.js`. `layout-svg.js` draws both views as SVG, `laser.js` shares
-pointers, `laser-dots.js` draws them, `covered-scene.js` slows the scene behind the window (see
+pointers, `laser-dots.js` draws them, `scripts/ui/covered-scene.js` slows the scene behind the window (see
 [performance.md](performance.md)), `show-players.js` opens a layout for players, `layout-types.js` holds the room and
 connection types, `layout-store.js` saves, `place-room.js` handles the canvas and `layout-app.js` is the window.
