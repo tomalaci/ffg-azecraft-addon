@@ -100,7 +100,6 @@ async function applyAmmo(actor, weapon) {
     const ammo = findAmmo(type);
     if (!ammo) return;
 
-    // Read again: another dialog may have used it up while this one was open.
     const source = carriedAmmo(actor)[ammo.id]?.[0] ?? null;
     if (!source && !isGM) {
         ui.notifications.warn(`No ${ammo.label} Ammo left to apply.`);

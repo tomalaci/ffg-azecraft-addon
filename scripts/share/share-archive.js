@@ -68,7 +68,6 @@ async function createArchive(name) {
 
 function pageContent({ kind, src, caption, html }) {
     if (kind === "image") return `<p><img src="${esc(src)}"></p>${caption ? `<p>${esc(caption)}</p>` : ""}`;
-    // Players can read the archive: never keep a journal page's unrevealed GM secrets.
     return stripSecrets(String(html ?? ""));
 }
 
@@ -120,7 +119,6 @@ async function remove(uuid, userId) {
     await page.delete();
 }
 
-/** One write at a time: each checks for an existing folder, archive or page before creating it. */
 let queue = Promise.resolve();
 
 function queued(message, userId) {
@@ -138,7 +136,6 @@ function relay(type, data) {
     return null;
 }
 
-/** @param {string} userId  Foundry's sender id, never a field of the message: deleting and new archives are authorized by it */
 function handle(message, userId) {
     if (message.type === "shareStore") return store({ ...message.share, author: userId });
     if (message.type === "shareDelete") return remove(message.uuid, userId);

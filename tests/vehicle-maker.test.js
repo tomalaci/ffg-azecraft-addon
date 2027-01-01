@@ -138,7 +138,7 @@ test("actor data: stats on the system's fields, weapons as ship weapons with qua
     assert.deepEqual(weapon.system.itemmodifier, [{ _id: "q1", id: "new1", name: "Breach", type: "itemmodifier", system: { rank: 2, rank_current: 2, description: "x" } }]);
     assert.equal(qualityItems.get("q1").system.rank, 1);
 
-    const big = buildVehicleData(normalizeVehicleDraft({ ...draft, silhouette: 5 }), { img: "icons/svg/ship.svg", weaponImages: ["icons/svg/gun.svg"] });
+    const big = buildVehicleData(normalizeVehicleDraft({ ...draft, silhouette: 5 }), { checkedImg: "icons/svg/ship.svg", checkedWeaponImages: ["icons/svg/gun.svg"] });
     assert.deepEqual(big.system.stats.shields, { fore: 1, aft: 1, port: 2, starboard: 2 });
     assert.equal(big.img, "icons/svg/ship.svg");
     assert.equal(big.items[0].img, "icons/svg/gun.svg");
@@ -174,7 +174,7 @@ test("a draft from an existing vehicle round-trips the made vehicle's data", () 
         weapons: [{ name: "Gun", arcs: { fore: true }, damage: 4, crit: 3, range: "Short", qualities: [{ id: "q1", rank: 2 }] }]
     });
     const qualityItems = new Map([["q1", { _id: "q1", name: "Breach", type: "itemmodifier", system: { rank: 1 } }]]);
-    const data = buildVehicleData(original, { qualityItems, img: original.img });
+    const data = buildVehicleData(original, { qualityItems, checkedImg: original.img });
     data.items[0]._id = "w1";
     const draft = draftFromVehicle(data, { qualities: [{ id: "q1", name: "Breach" }], id: "act1" });
     assert.deepEqual(draft, { ...original, from: "act1", weapons: [{ ...original.weapons[0], source: "Actor.act1.Item.w1" }] });

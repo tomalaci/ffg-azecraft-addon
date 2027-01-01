@@ -251,7 +251,6 @@ export class ShareImageApp extends HandlebarsApplicationMixin(ApplicationV2) {
 export function initImageShare() {
     Hooks.once("setup", () => foundry.applications.handlebars.loadTemplates([ARCHIVE_PARTIAL]));
     Hooks.once("ready", () => {
-        // Only senderId is trustworthy (Foundry sets it); the message's own `from` and `title` can be forged.
         game.socket.on(SOCKET, (message, senderId) => {
             const sender = game.users.get(senderId);
             if (message?.type !== "shareImage" || !sender || !isFor({ ...message, from: senderId }, game.user.id) || typeof message.src !== "string") return;

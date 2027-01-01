@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { registerRelay, request } from "../scripts/market/gm-relay.js";
+import { USERS, stubFoundry } from "./foundry-stub.js";
+import { initGMRelay, registerRelay, request } from "../scripts/market/gm-relay.js";
 
 const gm = { isGM: true };
 globalThis.game = { user: gm, users: { activeGM: gm } };
@@ -33,4 +34,23 @@ test("a request that only reads does not wait for the queue", async () => {
 test("without a GM online a player's request fails at once", async () => {
     globalThis.game = { user: { isGM: false }, users: { activeGM: null } };
     await assert.rejects(request("work", {}), /GM needs to be online/);
+});
+
+test("a player's client believes only a GM's reply, and only to its own request", async () => {
+    const world = stubFoundry({ as: USERS.player });
+    initGMRelay();
+    await world.fire("ready");
+    let result = null;
+    const waiting = request("work", { name: "a", userId: "gm" }).then(value => { result = value; });
+    const { requestId, to } = world.sent[0];
+    assert.deepEqual(to, ["gm"]);
+
+    world.receive({ type: "itemMakerReply", requestId, userId: "player", result: "forged" }, USERS.other);
+    world.receive({ type: "itemMakerReply", requestId, userId: "other", result: "someone else's" }, USERS.gm);
+    await world.settled();
+    assert.equal(result, null);
+
+    world.receive({ type: "itemMakerReply", requestId, userId: "player", result: "real" }, USERS.gm);
+    await waiting;
+    assert.equal(result, "real");
 });

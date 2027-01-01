@@ -54,7 +54,6 @@ function answer(message) {
 }
 
 function onSocket(message, senderId) {
-    // Any client can send on this socket, so a reply counts only when it comes from a GM.
     if (message?.type === REPLY) return game.users.get(senderId)?.isGM ? answer(message) : undefined;
     const handler = handlers.get(message?.type);
     if (!handler || !isActiveGM()) return;

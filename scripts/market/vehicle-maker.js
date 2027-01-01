@@ -128,7 +128,6 @@ function weaponImage(weapon) {
     return source?.documentName === "Item" && source.type === "shipweapon" && source.img ? source.img : DEFAULT_WEAPON_IMAGE;
 }
 
-// Runs on the GM's client for a player: nothing in the draft is trusted.
 async function createFor(rawDraft, user) {
     const draft = normalize(rawDraft);
     const errors = validateVehicleDraft(draft);
@@ -142,8 +141,8 @@ async function createFor(rawDraft, user) {
         folder: folder.id,
         ownership: { default: CONST.DOCUMENT_OWNERSHIP_LEVELS.OBSERVER, [user.id]: CONST.DOCUMENT_OWNERSHIP_LEVELS.OWNER },
         qualityItems,
-        img: vehicleImage(draft),
-        weaponImages: draft.weapons.map(weaponImage),
+        checkedImg: vehicleImage(draft),
+        checkedWeaponImages: draft.weapons.map(weaponImage),
         flags: { [MODULE_ID]: { [ACTOR_FLAG]: { createdBy: user.id, createdAt: new Date().toISOString() } } }
     });
     return Actor.implementation.create(data);

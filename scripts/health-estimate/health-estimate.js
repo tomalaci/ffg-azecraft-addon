@@ -266,7 +266,6 @@ function onCombatChange() {
     if (options.combatOnly) refreshAll();
 }
 
-/** Actors whose dead status is being written (updateActor and updateToken can both report one change). */
 const pendingDead = new Set();
 
 async function syncDeadStatus(actor) {

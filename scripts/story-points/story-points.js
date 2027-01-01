@@ -40,7 +40,6 @@ async function writePool(pool) {
     await game.settings.set(SYSTEM_ID, "dPoolDark", dark);
 }
 
-// Spends and squad switches read the pool and then write it: one at a time, or they lose points or hit the wrong squad.
 let poolQueue = Promise.resolve();
 function applyUse(side, userId) {
     const run = async () => {
@@ -76,7 +75,6 @@ function syncSquadPool() {
         if (!active) return;
         const step = switchSquadPool(game.settings.get(MODULE_ID, SETTINGS.bySquad), readPool(), active.id, readSquads().map(squad => squad.id));
         if (!step.changed) return;
-        // Save the old pool first: if loading the new one fails, nothing is lost.
         await game.settings.set(MODULE_ID, SETTINGS.bySquad, step.store);
         if (step.pool) await writePool(step.pool);
     };
@@ -276,7 +274,6 @@ export function initStoryPoints() {
 
     Hooks.once("ready", () => {
         if (!game.settings.get(MODULE_ID, SETTINGS.enabled)) return;
-        // The player is Foundry's senderId, never a user id from the message, which any client can forge.
         game.socket.on(SOCKET, (data, senderId) => {
             if (data?.type !== "useStoryPoint" || game.user !== game.users.activeGM) return;
             const player = game.users.get(senderId);

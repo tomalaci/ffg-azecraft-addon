@@ -73,7 +73,6 @@ function gmOnly(item) {
     return !Object.entries(item.ownership ?? {}).some(([id, level]) => id !== "default" && level >= owner && game.users.get(id) && !game.users.get(id).isGM);
 }
 
-// Only properties no player can edit: a changed one would be copied into other people's items.
 export function propertyItems() {
     const byName = new Map();
     const inPropertyFolder = item => /propert/i.test(item.folder?.name ?? "");
@@ -108,22 +107,18 @@ function tableChanges(values, properties) {
     return changed;
 }
 
-// A player's request runs with the GM's file permissions, so folders Foundry marks private are left out here.
 async function browse(path, { forPlayer = false } = {}) {
     const clean = cleanFolderPath(path);
     if (!clean || !isWithinRoots(clean, iconRoots())) throw new Error("That folder is not one of the icon folders.");
-    if (forPlayer && clean.split("/").some((_, i, parts) => privateDirs.has(parts.slice(0, i + 1).join("/")))) throw new Error("That folder is private.");
     const result = await foundry.applications.apps.FilePicker.implementation.browse(iconSource(clean), clean, { extensions: IMAGE_EXTENSIONS });
+    if (forPlayer && result.private) throw new Error("That folder is private.");
     const hidden = new Set((result.privateDirs ?? []).map(cleanFolderPath));
-    for (const dir of hidden) privateDirs.add(dir);
     const within = p => isWithinRoots(p, iconRoots());
     return {
         dirs: (result.dirs ?? []).filter(within).filter(dir => !forPlayer || !hidden.has(cleanFolderPath(dir))).sort(),
         files: (result.files ?? []).filter(file => within(file.split("/").slice(0, -1).join("/"))).sort()
     };
 }
-
-const privateDirs = new Set();
 
 export async function listIcons(path) {
     if (game.user.can("FILES_BROWSE")) return browse(path);
@@ -137,7 +132,6 @@ async function makerFolder(user) {
     return mine ?? Folder.implementation.create({ name: user.name, type: "Item", folder: root.id, sorting: "a", flags: { [MODULE_ID]: { [FOLDER_FLAG]: user.id } } });
 }
 
-// Runs on the GM's client for a player: nothing in the draft is trusted.
 async function createFor(rawDraft, user) {
     const draft = normalize(rawDraft);
     const errors = validateDraft(draft);

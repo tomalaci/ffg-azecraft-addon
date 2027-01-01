@@ -43,8 +43,10 @@
 
 ## Checks
 
-- Run `npm ci` once to install the dev-only lint tooling (`node_modules/` is git-ignored and excluded from releases).
+- Run `npm ci` once to install the dev-only lint and test tooling (`node_modules/` is git-ignored and excluded from releases).
 - `.ai/check` (also `npm run check`) runs ESLint (undefined/unused names), syntax checks, manifest validation and the unit tests; it must pass before committing.
+- Tests of code that talks to Foundry use `tests/foundry-stub.js` (documents, settings, hooks, and a socket to send forged
+  requests through). Anything a player's request can reach on the GM's client needs such a test.
 - Foundry runtime globals are declared in `eslint.config.js`; add new ones there rather than disabling rules.
 
 ## Local Testing

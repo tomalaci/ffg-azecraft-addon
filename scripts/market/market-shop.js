@@ -91,7 +91,6 @@ const DELIVERIES = {
     actor: { deliver: giveVehicle }
 };
 
-// Runs on the GM's client for a player: nothing in the request is trusted.
 async function purchase({ uuid, actorId, quantity: rawQuantity, targetId, free: rawFree }, user) {
     const doc = await fromUuid(String(uuid ?? ""));
     if (!doc || !isForSale(doc, user)) throw new Error("That is not for sale.");

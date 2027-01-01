@@ -61,7 +61,6 @@ function sellables(actor, user) {
 
 const cleanCount = (entry, raw) => Math.min(entry.owned, Math.max(1, Math.trunc(Number(raw)) || 1));
 
-// Runs on the GM's client for a player: nothing in the request is trusted.
 async function sell({ actorId, entryId, quantity: rawQuantity, share: rawShare }, user) {
     if (!shopOpen() && !user.isGM) throw new Error("The Market is closed for selling right now.");
     const actor = tradersOf(user).find(a => a.id === actorId);

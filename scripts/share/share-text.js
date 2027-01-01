@@ -24,7 +24,6 @@ class SharedTextViewer extends ApplicationV2 {
     async _renderHTML() {
         const div = document.createElement("div");
         div.className = "azst-view journal-page-content";
-        // Another user's HTML: cleanHTML drops scripts and event handlers.
         const clean = foundry.utils.cleanHTML(String(this.html ?? ""));
         div.innerHTML = await foundry.applications.ux.TextEditor.implementation.enrichHTML(clean, { secrets: false });
         return div;
@@ -144,7 +143,6 @@ export class ShareTextApp extends HandlebarsApplicationMixin(ApplicationV2) {
             return;
         }
         const html = page.text?.content ?? "";
-        // Unrevealed GM secrets must never reach players.
         if (hasSecrets(html)) ui.notifications.info("The page's secret sections were left out; reveal them in the journal first to share them.");
         this.#replace(page.name, stripSecrets(html));
     }
@@ -191,7 +189,6 @@ export class ShareTextApp extends HandlebarsApplicationMixin(ApplicationV2) {
 export function initShareText() {
     Hooks.once("setup", () => foundry.applications.handlebars.loadTemplates([TEMPLATE, ARCHIVE_PARTIAL]));
     Hooks.once("ready", () => {
-        // Only senderId is trustworthy (Foundry sets it); the message's own `from` and `title` can be forged.
         game.socket.on(SOCKET, (message, senderId) => {
             const sender = game.users.get(senderId);
             if (message?.type !== "shareText" || !sender || !isFor({ ...message, from: senderId }, game.user.id) || typeof message.html !== "string") return;

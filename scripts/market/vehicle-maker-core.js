@@ -124,13 +124,12 @@ export function biographyHtml(draft) {
     return (draft.crew ? `<p><strong>Crew:</strong> ${escapeHtml(draft.crew)}</p>` : "") + descriptionHtml(draft.description);
 }
 
-// `img` and `weaponImages` are used as given: the caller checks them.
-export function buildVehicleData(draft, { newId = () => "", folder = null, ownership = undefined, qualityItems = new Map(), img = "", weaponImages = [], flags = {} } = {}) {
+export function buildVehicleData(draft, { newId = () => "", folder = null, ownership = undefined, qualityItems = new Map(), checkedImg = "", checkedWeaponImages = [], flags = {} } = {}) {
     const sides = hasSideZones(draft.silhouette);
     const items = draft.weapons.map((weapon, index) => ({
         name: weapon.name,
         type: "shipweapon",
-        img: weaponImages[index] || DEFAULT_WEAPON_IMAGE,
+        img: checkedWeaponImages[index] || DEFAULT_WEAPON_IMAGE,
         system: {
             firingarc: { ...weapon.arcs },
             skill: { value: weapon.skill },
@@ -153,7 +152,7 @@ export function buildVehicleData(draft, { newId = () => "", folder = null, owner
     return {
         name: draft.name,
         type: "vehicle",
-        img: img || DEFAULT_VEHICLE_IMAGE,
+        img: checkedImg || DEFAULT_VEHICLE_IMAGE,
         system: {
             biography: biographyHtml(draft),
             spaceShip: draft.spaceShip,

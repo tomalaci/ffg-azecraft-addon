@@ -153,7 +153,7 @@ async function toggleFog() {
 function resetFog() {
     return foundry.applications.api.DialogV2.wait({
         window: { title: "Reset manual fog" },
-        content: "<p>Start this scene's fog over: <strong>Cover all</strong> fogs the whole scene, <strong>Reveal all</strong> clears it. This cannot be undone.</p>",
+        content: "<p>Start this scene's fog over: <strong>Cover all</strong> fogs the whole scene, <strong>Reveal all</strong> clears it. Ctrl+Z on the canvas undoes it.</p>",
         buttons: [
             { action: "reset", label: "Cover all", icon: "fa-solid fa-cloud", callback: () => layer().resetMask() },
             { action: "blank", label: "Reveal all", icon: "fa-solid fa-eye", callback: () => layer().blankMask() },

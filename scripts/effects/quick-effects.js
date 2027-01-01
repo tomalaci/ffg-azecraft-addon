@@ -55,7 +55,6 @@ async function perform(op) {
             if (duration) data.system = { duration };
             await actor.createEmbeddedDocuments("ActiveEffect", [data]);
         } else if (op.kind === "remove") {
-            // A player's relayed request can name any effect id.
             const effect = actor.effects.get(op.effectId);
             if (effect && isRemovableEffect(effect, MODULE_ID)) await actor.deleteEmbeddedDocuments("ActiveEffect", [op.effectId]);
         } else if (op.kind === "removeGroup") {
@@ -93,7 +92,6 @@ function useUpNextCheck({ actor, skillName }) {
     }
 }
 
-// The active GM's own and relayed changes run one at a time, so none overwrites another.
 let gmQueue = Promise.resolve();
 
 function queueGM(task, label) {
@@ -382,7 +380,6 @@ export function initQuickEffects() {
     });
     Hooks.once("setup", () => foundry.applications.handlebars.loadTemplates([TEMPLATE]));
     Hooks.once("ready", () => {
-        // Any client can send any message: only senderId comes from Foundry, so the relayed*Op functions check the rest.
         game.socket.on(SOCKET, (message, senderId) => {
             if (!isActiveGM() || !game.users.get(senderId)) return;
             if (message?.type === "quickEffect") {

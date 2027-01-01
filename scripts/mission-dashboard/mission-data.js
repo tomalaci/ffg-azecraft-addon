@@ -118,7 +118,6 @@ export function buildPeople(config, user) {
     return config.people
         .map(person => {
             const actor = resolveUuid(person.actorUuid);
-            // Only GMs are told about missing Actors: players must not learn that an unseen Actor exists.
             const visible = actor ? actor.testUserPermission(user, OWNERSHIP.LIMITED) : user.isGM;
 
             if (!visible) {

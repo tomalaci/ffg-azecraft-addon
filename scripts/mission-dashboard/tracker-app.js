@@ -114,8 +114,6 @@ export class TrackerApp extends HandlebarsApplicationMixin(ApplicationV2) {
         };
     }
 
-    // One event id per request, created outside the retry loop: submitting again after an error cannot
-    // record the adjustment twice.
     async #requestAdjustment({ target, delta = 1, correcting = null } = {}) {
         if (!game.user.isGM) return;
 

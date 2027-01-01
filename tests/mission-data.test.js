@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { pageAccess, selectEntry } from "../scripts/mission-dashboard/mission-data.js";
+import { buildPeople, pageAccess, selectEntry } from "../scripts/mission-dashboard/mission-data.js";
 import { chooseLedger } from "../scripts/mission-dashboard/ledgers.js";
-import { LEVELS, makePage, makeUser } from "./fixtures.js";
+import { LEVELS, makeActor, makePage, makeUser } from "./fixtures.js";
 
 const player = makeUser();
 const gm = makeUser({ isGM: true });
@@ -60,4 +60,14 @@ test("a tab shows the viewer's choice, else the default ledger, else the most re
     assert.equal(chooseLedger(visible, "L.mid", "L.old"), "L.old");
     assert.equal(chooseLedger(visible, "L.hidden", "L.gone"), "L.new");
     assert.equal(chooseLedger([], "L.mid"), null);
+});
+
+test("only GMs learn that a person's Actor is missing; players get no entry, as for one they can't see", () => {
+    const actors = { "Actor.seen": makeActor(), "Actor.hidden": makeActor({ level: LEVELS.NONE }) };
+    globalThis.foundry = { utils: { fromUuidSync: uuid => actors[uuid] ?? null } };
+    globalThis.game = { users: [player] };
+    const people = ["Actor.seen", "Actor.hidden", "Actor.gone"].map(actorUuid => ({ id: actorUuid, actorUuid }));
+
+    assert.deepEqual(buildPeople({ people }, player).map(p => p.id), ["Actor.seen"]);
+    assert.deepEqual(buildPeople({ people }, gm).map(p => [p.id, p.missing]), [["Actor.seen", false], ["Actor.hidden", false], ["Actor.gone", true]]);
 });
